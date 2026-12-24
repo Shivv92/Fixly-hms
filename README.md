@@ -24,7 +24,7 @@ Every push to `main` builds the app and deploys it to GitHub Pages through GitHu
 
 The site can be installed from a supported browser on desktop and mobile. On iPhone or iPad, use Safari's Share menu and choose **Add to Home Screen**. Each installation keeps using that browser/device's local data; installing does not create an account or synchronize records. The service worker checks for new app files when the app is opened or focused; new files are used on the next launch or reload, and local storage is preserved during updates.
 
-Set a hospital name and PNG, JPEG, or WebP logo in Settings to apply them to the app UI, browser tab, and invoice PDFs. The shared static PWA manifest controls the installed home-screen name and icon; per-device settings cannot change those OS launcher assets.
+Set a hospital name and PNG, JPEG, or WebP logo in Settings, then select **Save branding** to apply them to the app UI, browser tab, and newly generated invoice PDFs. The shared static PWA manifest controls the installed home-screen name and icon; per-device settings cannot change those OS launcher assets.
 
 ## Data and security limits
 

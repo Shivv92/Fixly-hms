@@ -118,6 +118,34 @@ function SettingsPage() {
     setMessage('')
   }
 
+  const brandingChanged = form.hospitalName.trim() !== settings.hospitalName || form.hospitalLogo !== settings.hospitalLogo
+  const saveBranding = () => {
+    if (logoProcessing) {
+      setError('Wait for the logo to finish processing before saving.')
+      return
+    }
+    if (!form.hospitalName.trim()) {
+      setError('Enter a hospital name before saving branding.')
+      return
+    }
+    if (!isHospitalLogoValid(form.hospitalLogo)) {
+      setError('Upload a valid PNG, JPEG, or WebP hospital logo.')
+      return
+    }
+    try {
+      saveSettings({
+        ...settings,
+        hospitalName: form.hospitalName.trim(),
+        hospitalLogo: form.hospitalLogo,
+      })
+      setMessage('Branding saved. The app and new invoice PDFs will use these details.')
+      setError('')
+    } catch (saveError) {
+      console.error('Unable to save hospital branding.', saveError)
+      setError('Branding could not be saved in this browser. Check available storage and try again.')
+    }
+  }
+
   const save = (event) => {
     event.preventDefault()
     if (logoProcessing) {
@@ -261,9 +289,10 @@ function SettingsPage() {
               <div className="settings-logo-actions">
                 <input id="hospital-logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadLogo} disabled={logoProcessing} />
                 {form.hospitalLogo && <button className="secondary-button" type="button" onClick={removeLogo}>Remove logo</button>}
+                <button className="secondary-button" type="button" onClick={saveBranding} disabled={!brandingChanged || logoProcessing}>Save branding</button>
               </div>
             </div>
-            <p className="settings-logo-note">The name and logo update the app, browser tab, and invoice PDFs on this device. The installed home-screen icon and label are controlled by the shared browser manifest and cannot be customized per device here. App updates are checked automatically; saved records remain on this device.</p>
+            <p className="settings-logo-note">Choose Save branding to apply the name and logo to the app, browser tab, and new invoice PDFs on this device. The installed home-screen icon and label are controlled by the shared browser manifest and cannot be customized per device here. App updates are checked automatically; saved records remain on this device.</p>
           </div>
         </div>
       </article>
