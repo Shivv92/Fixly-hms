@@ -1,0 +1,98 @@
+@media (max-width: 700px) {
+  .app-shell {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  .sidebar {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    width: auto;
+    height: calc(64px + env(safe-area-inset-bottom));
+    flex-direction: row;
+    align-items: center;
+    gap: 0;
+    padding: 5px 6px calc(5px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 18px #17324e14;
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .side-nav {
+    display: contents;
+  }
+
+  .nav-label {
+    display: none;
+  }
+
+  .nav-link {
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 7px 2px;
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .nav-link > span {
+    width: auto;
+    font-size: 17px;
+  }
+
+  .settings-link {
+    margin-top: 0;
+  }
+
+  .top-navigation {
+    height: 64px;
+    padding-inline: 16px;
+  }
+
+  .top-search input {
+    display: block;
+    width: clamp(72px, 30vw, 150px);
+  }
+
+  .top-actions {
+    gap: 12px;
+  }
+
+  .profile-copy {
+    display: none;
+  }
+
+  .page-content {
+    padding: 24px 16px 28px;
+  }
+}
+
+@media (max-width: 480px) {
+  .sidebar {
+    padding-inline: 3px;
+  }
+
+  .nav-link {
+    font-size: 0;
+  }
+
+  .top-navigation {
+    padding-inline: 12px;
+  }
+
+  .top-actions {
+    gap: 8px;
+  }
+
+  .page-content {
+    padding-inline: 12px;
+  }
+
+  .page-heading h1 {
+    font-size: 24px;
+  }
+}
