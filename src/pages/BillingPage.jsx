@@ -21,6 +21,8 @@ const localToday = () => {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
+const newInvoiceId = () => `INV-${localToday().replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+const currentTimestamp = () => new Date().toISOString()
 const newItem = () => ({ description: '', quantity: '1', rate: '', kind: 'other' })
 const emptyForm = (patientId = '', defaultTaxRate = '0') => ({
   patientId,
@@ -419,7 +421,7 @@ function BillingPage() {
     }))
     const invoiceTotals = calculateInvoiceTotals(invoiceItems, form.discount, form.taxRate)
     const invoice = {
-      id: editingId || `INV-${localToday().replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+      id: editingId || newInvoiceId(),
       patientId: patient.id,
       patientName: patient.name,
       doctorId: doctor?.id || (preservingSavedDoctor ? currentInvoice.doctorId : ''),
@@ -438,8 +440,8 @@ function BillingPage() {
       total: invoiceTotals.total,
       status: form.status,
       notes: form.notes.trim(),
-      createdAt: currentInvoice?.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: currentInvoice?.createdAt || currentTimestamp(),
+      updatedAt: currentTimestamp(),
     }
     const nextInvoices = editingId
       ? invoices.map((item) => item.id === editingId ? invoice : item)
