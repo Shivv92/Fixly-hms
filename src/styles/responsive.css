@@ -1,3 +1,7 @@
+.mobile-more {
+  display: none;
+}
+
 @media (max-width: 820px) {
   .top-search input {
     display: block;
@@ -52,7 +56,53 @@
   }
 
   .settings-link {
-    margin-top: 0;
+    display: none;
+  }
+
+  .mobile-secondary-link {
+    display: none;
+  }
+
+  .mobile-more {
+    display: block;
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mobile-more-trigger {
+    width: 100%;
+    border: 0;
+    background: transparent;
+  }
+
+  .mobile-more-menu {
+    position: absolute;
+    right: 8px;
+    bottom: calc(100% + 10px);
+    display: grid;
+    width: min(230px, calc(100vw - 24px));
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid #ffffff3d;
+    border-radius: 14px;
+    background: #103541ed;
+    box-shadow: 0 14px 36px #09283340;
+    backdrop-filter: blur(18px);
+  }
+
+  .mobile-more-menu .nav-link {
+    flex: initial;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 12px;
+    font-size: 13px;
+  }
+
+  .mobile-more-menu .nav-link > span {
+    width: 18px;
+    font-size: 18px;
   }
 
   .top-navigation {
@@ -84,7 +134,7 @@
   }
 
   .nav-link {
-    font-size: 0;
+    font-size: clamp(7px, 2.4vw, 9px);
   }
 
   .top-navigation {

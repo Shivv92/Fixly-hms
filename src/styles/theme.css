@@ -1,0 +1,111 @@
+:root {
+  color: #173c49;
+  background: #dce8e8;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 74% 8%, #ffffffdb 0, #ffffff00 36rem),
+    radial-gradient(ellipse at 12% 66%, #b8e3df9c 0, #b8e3df00 42rem),
+    linear-gradient(135deg, #d8e6e6, #edf3f2 54%, #cfdfdf);
+}
+
+.app-shell {
+  background: radial-gradient(ellipse at 68% 0, #ffffff7a, #ffffff00 44rem);
+}
+
+.sidebar {
+  background: linear-gradient(165deg, #173b49f2, #0c2e3bf5);
+  box-shadow: 8px 0 30px #173a4812;
+  backdrop-filter: blur(22px);
+}
+
+.brand-mark {
+  background: linear-gradient(145deg, #a4fff0, #50d6ca);
+  box-shadow: 0 0 22px #62e5d766;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  background: #a7fff01c;
+  box-shadow: inset 0 0 0 1px #9ff7e825;
+}
+
+.top-navigation {
+  border-bottom-color: #ffffffa6;
+  background: #f5fbfbd9;
+  box-shadow: 0 8px 28px #173c4910;
+  backdrop-filter: blur(24px);
+}
+
+.top-search {
+  padding: 7px 12px;
+  border: 1px solid #ffffffc7;
+  border-radius: 999px;
+  background: #e7f2f287;
+  box-shadow: inset 0 1px 5px #254a5010;
+}
+
+.top-search input {
+  background: transparent;
+}
+
+.avatar {
+  background: #d4f7f0;
+  color: #087c78;
+  box-shadow: 0 0 0 3px #ffffffad;
+}
+
+.page-content {
+  background: transparent;
+}
+
+.panel,
+.metric-card,
+.date-pill,
+.patient-modal {
+  border-color: #ffffffbd;
+  background: #f9fdfdd1;
+  box-shadow: 0 14px 36px #264d5810, inset 0 1px #ffffff;
+  backdrop-filter: blur(20px);
+}
+
+.panel-heading,
+.directory-toolbar {
+  background: #ffffff38;
+}
+
+.primary-button {
+  border: 1px solid #ffffff59;
+  background: linear-gradient(130deg, #59ddd0, #a2f4e3);
+  color: #123942;
+  box-shadow: 0 6px 20px #37bfb54a, inset 0 1px #ffffffa6;
+}
+
+.primary-button:hover {
+  background: linear-gradient(130deg, #46d3c7, #8eeedc);
+  box-shadow: 0 8px 24px #37bfb566, inset 0 1px #ffffffc2;
+}
+
+.eyebrow {
+  color: #0c9d98;
+}
+
+.metric-icon,
+.metric-icon.teal {
+  background: #d9f7f1;
+  color: #098f8b;
+}
+
+.table-wrap {
+  scrollbar-color: #70cfc5 #e8f2f0;
+}
+
+@media (max-width: 700px) {
+  .sidebar {
+    border-top: 1px solid #ffffff42;
+    background: #103541e8;
+    box-shadow: 0 -8px 28px #123b4930;
+    backdrop-filter: blur(24px);
+  }
+}
