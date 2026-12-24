@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAppSettings } from '../context/useAppSettings.js'
+import { demoDoctors } from '../data/demoRecords.js'
 import '../styles/billing.css'
 import { formatRupees, formatRupeesForPdf } from '../utils/currency.js'
 import { calculateInvoiceTotals, sumInvoiceTotals, validateInvoice } from '../utils/billing.js'
-import { isInvoiceRecord, isPatientRecord, readRecordArray, writeRecordArray } from '../data/recordStorage.js'
+import { isDoctorRecord, isInvoiceRecord, isPatientRecord, readRecordArray, writeRecordArray } from '../data/recordStorage.js'
 
 const invoiceStorageKey = 'fixly-hms-invoices'
 const patientStorageKey = 'fixly-hms-patients'
+const doctorStorageKey = 'fixly-hms-doctors'
 const demoPatients = [
   { id: 'FH-10982', name: 'Olivia Mitchell', phone: '+1 202 555 0147', email: 'olivia.mitchell@example.com', address: '1824 Willow Street, Boston, MA' },
   { id: 'FH-10981', name: 'Ethan Williams', phone: '+1 202 555 0182', email: 'ethan.williams@example.com', address: '743 Pine Avenue, Chicago, IL' },
@@ -19,9 +21,11 @@ const localToday = () => {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
-const newItem = () => ({ description: '', quantity: '1', rate: '' })
+const newItem = () => ({ description: '', quantity: '1', rate: '', kind: 'other' })
 const emptyForm = (patientId = '', defaultTaxRate = '0') => ({
   patientId,
+  doctorId: '',
+  doctorName: '',
   invoiceDate: localToday(),
   dueDate: '',
   discount: '0',
@@ -30,6 +34,20 @@ const emptyForm = (patientId = '', defaultTaxRate = '0') => ({
   notes: '',
   items: [newItem()],
 })
+
+function validConsultationFee(value) {
+  if (value === '' || value === null || value === undefined || (typeof value === 'string' && !value.trim())) return false
+  const fee = Number(value)
+  const cents = Math.round(fee * 100)
+  return Number.isFinite(fee)
+    && fee >= 0
+    && Number.isSafeInteger(cents)
+    && Math.abs(fee * 100 - cents) < 1e-7
+}
+
+function doctorNeedsFeeReview(doctor) {
+  return doctor.feeReviewRequired || doctor.feeCurrency !== 'INR' || !validConsultationFee(doctor.fees)
+}
 
 function localDate(date) {
   if (!date) return '—'
@@ -132,6 +150,10 @@ async function buildInvoicePdf(invoice, settings) {
   y += 5
   document.text(`Patient ID: ${invoice.patientId}`, margin, y)
   y += 5
+  if (invoice.doctorName) {
+    document.text(`Consulting doctor: ${invoice.doctorName}`, margin, y)
+    y += 5
+  }
   if (invoice.phone) {
     document.text(`Phone: ${invoice.phone}`, margin, y)
     y += 5
@@ -214,8 +236,12 @@ function downloadBlob(blob, filename) {
 function BillingPage() {
   const { settings } = useAppSettings()
   const [patientCollection] = useState(() => readRecordArray(patientStorageKey, demoPatients, isPatientRecord))
+  const [doctorCollection] = useState(() => readRecordArray(doctorStorageKey, demoDoctors, isDoctorRecord))
   const [initialInvoices] = useState(() => readRecordArray(invoiceStorageKey, [], isInvoiceRecord))
   const [patients] = useState(patientCollection.records)
+  const doctors = doctorCollection.error
+    ? []
+    : doctorCollection.records.map((doctor) => ({ ...doctor, feeReviewRequired: doctorNeedsFeeReview(doctor) }))
   const [invoices, setInvoices] = useState(() => initialInvoices.records.map((invoice) => {
     const previousCurrency = invoice.currency && invoice.currency !== 'INR' ? invoice.currency : invoice.previousCurrency
     return {
@@ -235,7 +261,7 @@ function BillingPage() {
   const [error, setError] = useState([patientCollection.error, initialInvoices.error].filter(Boolean).join(' '))
 
   const filteredInvoices = useMemo(() => invoices
-    .filter((invoice) => `${invoice.id} ${invoice.patientName} ${invoice.patientId}`.toLowerCase().includes(query.toLowerCase()))
+    .filter((invoice) => `${invoice.id} ${invoice.patientName} ${invoice.patientId} ${invoice.doctorName || ''}`.toLowerCase().includes(query.toLowerCase()))
     .filter((invoice) => statusFilter === 'All' || invoice.status === statusFilter)
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), [invoices, query, statusFilter])
   const paidInvoices = invoices.filter((invoice) => invoice.status === 'Paid' && !invoice.currencyReviewRequired)
@@ -246,6 +272,7 @@ function BillingPage() {
     .filter((patient) => `${patient.name} ${patient.id} ${patient.phone || ''}`.toLowerCase().includes(patientSearch.trim().toLowerCase()))
     .slice(0, 8)
   const selectedPatient = patients.find((patient) => patient.id === form.patientId)
+  const reviewableDoctors = doctors.filter((doctor) => doctor.feeReviewRequired)
   const currencyReviewInvoices = invoices.filter((invoice) => invoice.currencyReviewRequired)
   const totals = calculateInvoiceTotals(form.items, form.discount, form.taxRate)
   const discountDisplay = totals.discount > 0 ? `−${formatRupees(totals.discount)}` : formatRupees(0)
@@ -285,24 +312,70 @@ function BillingPage() {
     setShowPatientResults(false)
     setForm({
       patientId: invoice.patientId,
+      doctorId: invoice.doctorId || '',
+      doctorName: invoice.doctorName || '',
       invoiceDate: invoice.invoiceDate,
       dueDate: invoice.dueDate || '',
       discount: String(invoice.discount || 0),
       taxRate: String(invoice.taxRate || 0),
       status: invoice.status,
       notes: invoice.notes || '',
-      items: invoice.items.map((item) => ({ description: item.description, quantity: String(item.quantity), rate: String(item.rate) })),
+      items: invoice.items.map((item) => ({ description: item.description, quantity: String(item.quantity), rate: String(item.rate), kind: item.kind || 'other' })),
     })
     setDialogOpen(true)
   }
 
   const updateForm = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
+  const updateDoctor = (event) => {
+    const doctorId = event.target.value
+    if (!doctorId) {
+      setForm((current) => {
+        const items = current.items.filter((item) => item.kind !== 'consultation')
+        return {
+          ...current,
+          doctorId: '',
+          doctorName: '',
+          items: items.length ? items : [newItem()],
+        }
+      })
+      setError('')
+      return
+    }
+
+    const doctor = doctors.find((item) => item.id === doctorId)
+    if (!doctor || doctor.feeReviewRequired) {
+      setError('Edit this doctor profile and save a valid consultation fee in rupees before selecting them.')
+      return
+    }
+
+    setForm((current) => {
+      const consultationItem = {
+        description: `Consultation - ${doctor.name}`,
+        quantity: '1',
+        rate: String(doctor.fees),
+        kind: 'consultation',
+      }
+      const oldIndex = current.items.findIndex((item) => item.kind === 'consultation')
+      let items = current.items.filter((item) => item.kind !== 'consultation')
+      if (oldIndex < 0 && items.length === 1 && !items[0].description.trim() && items[0].rate === '') {
+        items = []
+      }
+      items.splice(oldIndex < 0 ? items.length : Math.min(oldIndex, items.length), 0, consultationItem)
+      return { ...current, doctorId: doctor.id, doctorName: doctor.name, items }
+    })
+    setError('')
+  }
   const updateItem = (index, event) => setForm((current) => ({
     ...current,
     items: current.items.map((item, itemIndex) => itemIndex === index ? { ...item, [event.target.name]: event.target.value } : item),
   }))
   const addItem = () => setForm((current) => ({ ...current, items: [...current.items, newItem()] }))
-  const removeItem = (index) => setForm((current) => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }))
+  const removeItem = (index) => setForm((current) => ({
+    ...current,
+    items: current.items.length === 1
+      ? current.items
+      : current.items.filter((_, itemIndex) => itemIndex !== index),
+  }))
 
   const saveInvoice = (event) => {
     event.preventDefault()
@@ -310,6 +383,24 @@ function BillingPage() {
     if (!patient) {
       setError('Select a patient before saving the invoice.')
       return
+    }
+    const currentInvoice = invoices.find((invoice) => invoice.id === editingId)
+    const doctor = doctors.find((item) => item.id === form.doctorId)
+    const preservingSavedDoctor = Boolean(currentInvoice && form.doctorId && form.doctorId === currentInvoice.doctorId)
+    if (form.doctorId && !doctor && !preservingSavedDoctor) {
+      setError('Select a doctor from the saved doctor list, or clear the doctor field.')
+      return
+    }
+    if (doctor?.feeReviewRequired && !preservingSavedDoctor) {
+      setError('Edit this doctor profile and save a valid consultation fee in rupees before using it on an invoice.')
+      return
+    }
+    if (doctor && !doctor.feeReviewRequired && !preservingSavedDoctor) {
+      const consultationItem = form.items.find((item) => item.kind === 'consultation')
+      if (!consultationItem || Number(consultationItem.quantity) !== 1 || Number(consultationItem.rate) !== Number(doctor.fees)) {
+        setError('The consultation line must match the selected doctor’s saved fee. Re-select the doctor to refresh it.')
+        return
+      }
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(form.invoiceDate) || (form.dueDate && form.dueDate < form.invoiceDate)) {
       setError('Enter a valid invoice date and a due date that is not before the invoice date.')
@@ -320,17 +411,19 @@ function BillingPage() {
       setError(validationError)
       return
     }
-    const currentInvoice = invoices.find((invoice) => invoice.id === editingId)
     const invoiceItems = form.items.map((item) => ({
       description: item.description.trim(),
       quantity: Number(item.quantity),
       rate: Number(item.rate),
+      ...(item.kind === 'consultation' ? { kind: 'consultation' } : {}),
     }))
     const invoiceTotals = calculateInvoiceTotals(invoiceItems, form.discount, form.taxRate)
     const invoice = {
       id: editingId || `INV-${localToday().replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
       patientId: patient.id,
       patientName: patient.name,
+      doctorId: doctor?.id || (preservingSavedDoctor ? currentInvoice.doctorId : ''),
+      doctorName: doctor?.name || (preservingSavedDoctor ? currentInvoice.doctorName : ''),
       phone: patient.phone || '',
       email: patient.email || '',
       address: patient.address || '',
@@ -385,7 +478,7 @@ function BillingPage() {
     try {
       const file = new File([await buildInvoicePdf(invoice, settings)], invoiceFileName(invoice), { type: 'application/pdf' })
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: `Invoice ${invoice.id}`, text: `Invoice for ${invoice.patientName}` })
+        await navigator.share({ files: [file], title: `Invoice ${invoice.id}`, text: `Invoice for ${invoice.patientName}${invoice.doctorName ? ` · ${invoice.doctorName}` : ''}` })
         setFeedback(`${invoice.id} shared.`)
       } else {
         downloadBlob(file, file.name)
@@ -407,6 +500,7 @@ function BillingPage() {
     <div className="billing-notice"><strong>Private & backend-free:</strong> Invoices are saved in this browser only. Enter your actual service charges; PDFs are generated on your device.</div>
     {error && !dialogOpen && <div className="billing-message error" role="alert">{error}</div>}
     {feedback && !error && <div className="billing-message" role="status">{feedback}</div>}
+    {doctorCollection.error && <div className="billing-message error" role="alert">{doctorCollection.error} Doctor selection is unavailable; you can still create an invoice for other charges.</div>}
     {currencyReviewInvoices.length > 0 && <div className="billing-message error" role="alert">Older invoices entered in {Array.from(new Set(currencyReviewInvoices.map((invoice) => invoice.previousCurrency))).join(', ')} are now displayed in rupees without exchange conversion. Edit and confirm each amount before sharing its PDF.</div>}
     {patients.length === 0 && <div className="billing-message error">No patient records found. <Link to="/patients">Add a patient</Link> before creating an invoice.</div>}
     <div className="billing-summary">
@@ -424,12 +518,13 @@ function BillingPage() {
       </div>
       <div className="table-wrap">
         <table className="invoice-table">
-          <thead><tr><th>Invoice</th><th>Patient</th><th>Invoice date</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Invoice</th><th>Patient</th><th>Doctor</th><th>Invoice date</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{filteredInvoices.map((invoice) => <tr key={invoice.id}>
             <td><strong>{invoice.id}</strong></td>
             <td><div className="invoice-patient"><strong>{invoice.patientName}</strong><small>{invoice.patientId}</small></div></td>
+            <td>{invoice.doctorName || '—'}</td>
             <td>{localDate(invoice.invoiceDate)}</td>
-            <td><strong>{invoice.currencyReviewRequired ? 'Review INR amount' : formatRupees(invoice.total)}</strong></td>
+            <td><strong>{invoice.currencyReviewRequired ? 'Review INR amount' : formatRupees(calculateInvoiceTotals(invoice.items, invoice.discount, invoice.taxRate).total)}</strong></td>
             <td><span className={`invoice-status ${invoice.status.toLowerCase()}`}>{invoice.status}</span></td>
             <td><div className="invoice-actions">
               <button onClick={() => downloadInvoice(invoice)} disabled={invoice.currencyReviewRequired} title={invoice.currencyReviewRequired ? 'Review and save the rupee amount before export' : ''}>Download PDF</button>
@@ -459,16 +554,24 @@ function BillingPage() {
           <label>Invoice date<input name="invoiceDate" type="date" value={form.invoiceDate} onChange={updateForm} required /></label>
           <label>Due date<input name="dueDate" type="date" value={form.dueDate} onChange={updateForm} /></label>
           <label>Payment status<select name="status" value={form.status} onChange={updateForm}><option>Unpaid</option><option>Paid</option></select></label>
+          <label className="billing-doctor-picker">Consulting doctor (optional)
+            <select name="doctorId" value={form.doctorId} onChange={updateDoctor}>
+              <option value="">No doctor / other charges only</option>
+              {form.doctorId && !doctors.some((doctor) => doctor.id === form.doctorId) && <option value={form.doctorId}>{form.doctorName || 'Saved doctor'} (saved on this invoice)</option>}
+              {doctors.map((doctor) => <option value={doctor.id} key={doctor.id} disabled={doctor.feeReviewRequired}>{doctor.name}{doctor.feeReviewRequired ? ' — fee needs review' : ` — ${formatRupees(doctor.fees)}`}</option>)}
+            </select>
+          </label>
         </div>
+        {(reviewableDoctors.length > 0 || doctorCollection.error) && <p className="billing-doctor-note">{doctorCollection.error ? 'Doctor records could not be verified. Other invoice charges can still be saved.' : `${reviewableDoctors.length} doctor fee(s) need review in Doctor Management before they can be added to a new invoice. Saved sample amounts are not converted.`}</p>}
         {invoices.find((invoice) => invoice.id === editingId)?.currencyReviewRequired && <div className="billing-message error">This invoice was entered in {invoices.find((invoice) => invoice.id === editingId).previousCurrency}. Update or confirm the rates in rupees before saving.</div>}
-        <div className="billing-items-heading"><div><h3>Bill items</h3><p>Enter the actual charges for this patient.</p></div><button type="button" className="billing-add-item" onClick={addItem}>+ Add item</button></div>
+        <div className="billing-items-heading"><div><h3>Bill items</h3><p>{form.doctorId ? 'Consultation is auto-filled from the selected doctor. Add any other charges here.' : 'Enter the actual charges for this patient.'}</p></div><button type="button" className="billing-add-item" onClick={addItem}>+ Add item</button></div>
         <div className="billing-line-items">
           {form.items.map((item, index) => <div className="billing-line-item" key={index}>
-            <label className="line-description">Description<input name="description" value={item.description} onChange={(event) => updateItem(index, event)} placeholder="Consultation, lab test, medicine..." required /></label>
-            <label>Qty<input name="quantity" type="number" min="1" step="1" value={item.quantity} onChange={(event) => updateItem(index, event)} required /></label>
-            <label>Rate (₹)<input name="rate" type="number" min="0" step="0.01" value={item.rate} onChange={(event) => updateItem(index, event)} placeholder="0.00" required /></label>
+            <label className="line-description">Description<input name="description" value={item.description} onChange={(event) => updateItem(index, event)} placeholder="Consultation, lab test, medicine..." readOnly={item.kind === 'consultation'} required /></label>
+            <label>Qty<input name="quantity" type="number" min="1" step="1" value={item.quantity} onChange={(event) => updateItem(index, event)} readOnly={item.kind === 'consultation'} required /></label>
+            <label>Rate (₹)<input name="rate" type="number" min="0" step="0.01" value={item.rate} onChange={(event) => updateItem(index, event)} placeholder="0.00" readOnly={item.kind === 'consultation'} required /></label>
             <strong className="line-total">{formatRupees(calculateInvoiceTotals([item], 0, 0).subtotal)}</strong>
-            <button type="button" className="remove-line" aria-label={`Remove ${item.description || 'bill item'}`} onClick={() => removeItem(index)} disabled={form.items.length === 1}>×</button>
+            <button type="button" className="remove-line" aria-label={`Remove ${item.description || 'bill item'}`} onClick={() => removeItem(index)} disabled={form.items.length === 1 || item.kind === 'consultation'}>×</button>
           </div>)}
         </div>
         <div className="billing-adjustments">

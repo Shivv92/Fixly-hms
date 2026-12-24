@@ -317,6 +317,17 @@
   color: #287c76;
 }
 
+.billing-doctor-note {
+  margin: 8px 0 0;
+  color: #9c6a37;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.billing-doctor-picker {
+  grid-column: 1 / -1;
+}
+
 .billing-form-grid label,
 .billing-line-item label,
 .billing-adjustments label,
@@ -388,6 +399,11 @@
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.billing-line-item input[readonly] {
+  background: #f0f7f5;
+  color: #526e70;
 }
 
 .remove-line {

@@ -29,10 +29,18 @@ export function nextRecordId(records, field, prefix, fallbackStart, minimumDigit
 
 const hasText = (value) => typeof value === 'string' && value.trim().length > 0
 const optionalTextFields = (record, fields) => fields.every((field) => record[field] === undefined || typeof record[field] === 'string')
+const isValidAmount = (value) => value === undefined
+  || ((typeof value === 'number' || typeof value === 'string')
+    && value !== ''
+    && !(typeof value === 'string' && !value.trim())
+    && Number.isFinite(Number(value))
+    && Number(value) >= 0
+    && Number.isSafeInteger(Math.round(Number(value) * 100))
+    && Math.abs(Number(value) * 100 - Math.round(Number(value) * 100)) < 1e-7)
 const isDateString = (value) => typeof value === 'string'
   && /^\d{4}-\d{2}-\d{2}$/.test(value)
-  && !Number.isNaN(new Date(`${value}T00:00:00`).getTime())
-  && new Date(`${value}T00:00:00`).toISOString().slice(0, 10) === value
+  && !Number.isNaN(new Date(`${value}T00:00:00Z`).getTime())
+  && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
 
 export const isPatientRecord = (record) => hasText(record.id)
   && hasText(record.name)
@@ -62,14 +70,24 @@ export const isInvoiceRecord = (record) => hasText(record.id)
   && isDateString(record.invoiceDate)
   && (record.dueDate === undefined || record.dueDate === '' || isDateString(record.dueDate))
   && ['Paid', 'Unpaid'].includes(record.status)
-  && optionalTextFields(record, ['phone', 'email', 'address', 'notes'])
+  && isValidAmount(record.discount)
+  && isValidAmount(record.tax)
+  && isValidAmount(record.subtotal)
+  && isValidAmount(record.total)
+  && (record.taxRate === undefined || (isValidAmount(record.taxRate) && Number(record.taxRate) <= 100))
+  && optionalTextFields(record, ['phone', 'email', 'address', 'notes', 'doctorId', 'doctorName'])
   && Array.isArray(record.items)
+  && record.items.length > 0
   && record.items.every((item) => item && typeof item === 'object'
     && hasText(item.description)
     && Number.isSafeInteger(Number(item.quantity))
     && Number(item.quantity) > 0
+    && (typeof item.rate === 'number' || typeof item.rate === 'string')
+    && item.rate !== ''
+    && !(typeof item.rate === 'string' && !item.rate.trim())
     && Number.isFinite(Number(item.rate))
-    && Number(item.rate) >= 0)
+    && Number(item.rate) >= 0
+    && (item.kind === undefined || ['consultation', 'other'].includes(item.kind)))
 
 export const isBedRecord = (record) => hasText(record.bedId)
   && hasText(record.ward)

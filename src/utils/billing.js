@@ -4,7 +4,7 @@ const asNumber = (value) => {
 }
 
 const toCents = (value) => {
-  if (value === '' || value === null || value === undefined) return null
+  if (value === '' || value === null || value === undefined || (typeof value === 'string' && !value.trim())) return null
   const number = asNumber(value)
   if (number === null || number < 0) return null
   const scaled = number * 100
@@ -16,7 +16,7 @@ export function calculateInvoiceTotals(items, discount, taxRate) {
   const subtotalCents = items.reduce((sum, item) => {
     const quantity = asNumber(item.quantity)
     const rateCents = toCents(item.rate)
-    if (quantity === null || quantity < 0 || rateCents === null) return sum
+    if (quantity === null || !Number.isSafeInteger(quantity) || quantity < 0 || rateCents === null) return sum
     const lineCents = rateCents * quantity
     return Number.isSafeInteger(lineCents) && Number.isSafeInteger(sum + lineCents)
       ? sum + lineCents
@@ -27,7 +27,8 @@ export function calculateInvoiceTotals(items, discount, taxRate) {
   const taxableCents = subtotalCents - discountCents
   const rawTaxRate = asNumber(taxRate) ?? 0
   const safeTaxRate = Math.min(Math.max(rawTaxRate, 0), 100)
-  const taxCents = Math.round(taxableCents * safeTaxRate / 100)
+  const taxBasisPoints = Math.round(safeTaxRate * 100)
+  const taxCents = Number((BigInt(taxableCents) * BigInt(taxBasisPoints) + 5000n) / 10000n)
 
   return {
     subtotal: subtotalCents / 100,
@@ -42,7 +43,7 @@ export function validateInvoice(items, discount, taxRate) {
   for (const item of items) {
     const quantity = asNumber(item.quantity)
     const rateCents = toCents(item.rate)
-    if (!item.description.trim() || item.rate === '' || quantity === null || !Number.isSafeInteger(quantity) || quantity <= 0 || rateCents === null) {
+    if (typeof item.description !== 'string' || !item.description.trim() || item.rate === '' || quantity === null || !Number.isSafeInteger(quantity) || quantity <= 0 || rateCents === null) {
       return 'Add a description, whole-number quantity, and non-negative rate with up to two decimal places for every charge.'
     }
   }
@@ -55,6 +56,7 @@ export function validateInvoice(items, discount, taxRate) {
 
   const rate = taxRate === '' ? null : asNumber(taxRate)
   if (rate === null || rate < 0 || rate > 100) return 'Tax rate must be between 0% and 100%.'
+  if (toCents(taxRate) === null) return 'Tax rate must use no more than two decimal places.'
   return ''
 }
 
