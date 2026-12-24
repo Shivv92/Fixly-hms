@@ -1,0 +1,468 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import '../styles/billing.css'
+
+const invoiceStorageKey = 'fixly-hms-invoices'
+const patientStorageKey = 'fixly-hms-patients'
+const demoPatients = [
+  { id: 'FH-10982', name: 'Olivia Mitchell', phone: '+1 202 555 0147', email: 'olivia.mitchell@example.com', address: '1824 Willow Street, Boston, MA' },
+  { id: 'FH-10981', name: 'Ethan Williams', phone: '+1 202 555 0182', email: 'ethan.williams@example.com', address: '743 Pine Avenue, Chicago, IL' },
+  { id: 'FH-10980', name: 'Sophia Johnson', phone: '+1 202 555 0163', email: 'sophia.johnson@example.com', address: '91 Maple Lane, Austin, TX' },
+  { id: 'FH-10979', name: 'Liam Anderson', phone: '+1 202 555 0129', email: 'liam.anderson@example.com', address: '447 Lake Road, Seattle, WA' },
+  { id: 'FH-10978', name: 'Emma Thompson', phone: '+1 202 555 0158', email: 'emma.thompson@example.com', address: '620 Cedar Drive, Denver, CO' },
+]
+const localToday = () => {
+  const date = new Date()
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+const newItem = () => ({ description: '', quantity: '1', rate: '' })
+const emptyForm = (patientId = '') => ({
+  patientId,
+  invoiceDate: localToday(),
+  dueDate: '',
+  currency: 'INR',
+  discount: '0',
+  taxRate: '0',
+  status: 'Unpaid',
+  notes: '',
+  items: [newItem()],
+})
+
+function readCollection(key, fallback) {
+  try {
+    const stored = window.localStorage.getItem(key)
+    if (stored === null) return { value: fallback, error: '' }
+    const value = JSON.parse(stored)
+    if (!Array.isArray(value)) throw new Error('Stored data is not a list.')
+    return { value, error: '' }
+  } catch (error) {
+    console.error(`Unable to read ${key} from local storage.`, error)
+    return { value: fallback, error: 'Some saved billing or patient data could not be read. Check browser storage before continuing.' }
+  }
+}
+
+function localDate(date) {
+  if (!date) return '—'
+  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function money(amount, currency) {
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(amount) || 0)
+}
+
+function amountForPdf(amount, currency) {
+  return `${currency} ${(Number(amount) || 0).toFixed(2)}`
+}
+
+function calculateTotals(items, discount, taxRate) {
+  const subtotal = items.reduce((total, item) => total + (Number(item.quantity) || 0) * (Number(item.rate) || 0), 0)
+  const safeDiscount = Math.min(Math.max(Number(discount) || 0, 0), subtotal)
+  const taxable = Math.max(0, subtotal - safeDiscount)
+  const tax = taxable * Math.max(Number(taxRate) || 0, 0) / 100
+  return {
+    subtotal: Math.round(subtotal * 100) / 100,
+    discount: Math.round(safeDiscount * 100) / 100,
+    tax: Math.round(tax * 100) / 100,
+    total: Math.round((taxable + tax) * 100) / 100,
+  }
+}
+
+function invoiceFileName(invoice) {
+  return `${invoice.id}-${invoice.patientName.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')}.pdf`
+}
+
+async function buildInvoicePdf(invoice) {
+  const { jsPDF } = await import('jspdf')
+  const document = new jsPDF({ unit: 'mm', format: 'a4' })
+  const pageWidth = document.internal.pageSize.getWidth()
+  const pageHeight = document.internal.pageSize.getHeight()
+  const margin = 16
+  const right = pageWidth - margin
+  let y = 18
+
+  const drawTableHeader = () => {
+    document.setFillColor(232, 247, 245)
+    document.rect(margin, y, pageWidth - margin * 2, 9, 'F')
+    document.setFont('helvetica', 'bold')
+    document.setFontSize(9)
+    document.setTextColor(34, 69, 78)
+    document.text('Description', margin + 3, y + 6)
+    document.text('Qty', 130, y + 6, { align: 'right' })
+    document.text('Rate', 160, y + 6, { align: 'right' })
+    document.text('Amount', right - 3, y + 6, { align: 'right' })
+    y += 12
+  }
+
+  const drawTotals = () => {
+    const totals = calculateTotals(invoice.items, invoice.discount, invoice.taxRate)
+    const labelX = right - 63
+    const amountX = right
+    const rows = [
+      ['Subtotal', totals.subtotal],
+      ['Discount', -totals.discount],
+      [`Tax (${Number(invoice.taxRate) || 0}%)`, totals.tax],
+    ]
+    document.setFont('helvetica', 'normal')
+    document.setFontSize(9)
+    document.setTextColor(76, 97, 106)
+    rows.forEach(([label, amount]) => {
+      y += 6
+      document.text(label, labelX, y)
+      document.text(amountForPdf(amount, invoice.currency), amountX, y, { align: 'right' })
+    })
+    y += 4
+    document.setDrawColor(154, 190, 188)
+    document.line(labelX, y, right, y)
+    y += 8
+    document.setFont('helvetica', 'bold')
+    document.setFontSize(12)
+    document.setTextColor(21, 94, 91)
+    document.text('Total due', labelX, y)
+    document.text(amountForPdf(totals.total, invoice.currency), amountX, y, { align: 'right' })
+  }
+
+  document.setFont('helvetica', 'bold')
+  document.setFontSize(20)
+  document.setTextColor(19, 84, 89)
+  document.text('Fixly Hospital', margin, y)
+  document.setFont('helvetica', 'normal')
+  document.setFontSize(9)
+  document.setTextColor(91, 112, 121)
+  document.text('PATIENT INVOICE', right, y, { align: 'right' })
+  y += 9
+  document.setFontSize(9)
+  document.text(`Invoice: ${invoice.id}`, margin, y)
+  document.text(`Status: ${invoice.status}`, right, y, { align: 'right' })
+  y += 5
+  document.text(`Invoice date: ${localDate(invoice.invoiceDate)}`, margin, y)
+  document.text(`Due date: ${localDate(invoice.dueDate)}`, right, y, { align: 'right' })
+  y += 10
+  document.setDrawColor(219, 232, 231)
+  document.line(margin, y, right, y)
+  y += 8
+
+  document.setFont('helvetica', 'bold')
+  document.setFontSize(10)
+  document.setTextColor(37, 61, 71)
+  document.text('Bill to', margin, y)
+  y += 6
+  document.setFont('helvetica', 'normal')
+  document.setFontSize(9)
+  document.setTextColor(76, 97, 106)
+  document.text(invoice.patientName, margin, y)
+  y += 5
+  document.text(`Patient ID: ${invoice.patientId}`, margin, y)
+  y += 5
+  if (invoice.phone) {
+    document.text(`Phone: ${invoice.phone}`, margin, y)
+    y += 5
+  }
+  if (invoice.email) {
+    document.text(`Email: ${invoice.email}`, margin, y)
+    y += 5
+  }
+  if (invoice.address) {
+    const addressLines = document.splitTextToSize(`Address: ${invoice.address}`, pageWidth - margin * 2)
+    document.text(addressLines, margin, y)
+    y += addressLines.length * 4
+  }
+  y += 5
+  drawTableHeader()
+
+  document.setFont('helvetica', 'normal')
+  document.setFontSize(9)
+  document.setTextColor(61, 79, 87)
+  invoice.items.forEach((item) => {
+    const descriptionLines = document.splitTextToSize(item.description, 88)
+    const rowHeight = Math.max(8, descriptionLines.length * 4.5)
+    if (y + rowHeight > pageHeight - 22) {
+      document.addPage()
+      y = 18
+      drawTableHeader()
+      document.setFont('helvetica', 'normal')
+      document.setFontSize(9)
+      document.setTextColor(61, 79, 87)
+    }
+    document.text(descriptionLines, margin + 3, y + 4)
+    document.text(String(item.quantity), 130, y + 4, { align: 'right' })
+    document.text(amountForPdf(item.rate, invoice.currency), 160, y + 4, { align: 'right' })
+    document.text(amountForPdf(Number(item.quantity) * Number(item.rate), invoice.currency), right - 3, y + 4, { align: 'right' })
+    y += rowHeight
+    document.setDrawColor(233, 239, 239)
+    document.line(margin, y, right, y)
+    y += 2
+  })
+
+  if (y + 45 > pageHeight - 12) {
+    document.addPage()
+    y = 18
+  }
+  drawTotals()
+  if (invoice.notes) {
+    y += 13
+    if (y > pageHeight - 18) {
+      document.addPage()
+      y = 18
+    }
+    document.setFont('helvetica', 'bold')
+    document.setFontSize(9)
+    document.setTextColor(37, 61, 71)
+    document.text('Notes', margin, y)
+    y += 5
+    document.setFont('helvetica', 'normal')
+    document.setTextColor(76, 97, 106)
+    document.text(document.splitTextToSize(invoice.notes, pageWidth - margin * 2), margin, y)
+  }
+  document.setFontSize(8)
+  document.setTextColor(130, 146, 151)
+  document.text('Generated by Fixly HMS. Please contact the hospital for billing questions.', margin, pageHeight - 10)
+  return document.output('blob')
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function BillingPage() {
+  const [patientCollection] = useState(() => readCollection(patientStorageKey, demoPatients))
+  const [initialInvoices] = useState(() => readCollection(invoiceStorageKey, []))
+  const [patients] = useState(patientCollection.value)
+  const [invoices, setInvoices] = useState(initialInvoices.value)
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('All')
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editingId, setEditingId] = useState('')
+  const [form, setForm] = useState(() => emptyForm(patients[0]?.id || ''))
+  const [feedback, setFeedback] = useState('')
+  const [error, setError] = useState([patientCollection.error, initialInvoices.error].filter(Boolean).join(' '))
+
+  const filteredInvoices = useMemo(() => invoices
+    .filter((invoice) => `${invoice.id} ${invoice.patientName} ${invoice.patientId}`.toLowerCase().includes(query.toLowerCase()))
+    .filter((invoice) => statusFilter === 'All' || invoice.status === statusFilter)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), [invoices, query, statusFilter])
+  const paidInvoices = invoices.filter((invoice) => invoice.status === 'Paid')
+  const outstandingInvoices = invoices.filter((invoice) => invoice.status !== 'Paid')
+  const totalsByCurrency = (list) => {
+    const totals = list.reduce((result, invoice) => {
+      result[invoice.currency] = (result[invoice.currency] || 0) + Number(invoice.total || 0)
+      return result
+    }, {})
+    return Object.entries(totals).map(([code, amount]) => money(amount, code)).join(' · ') || money(0, 'INR')
+  }
+  const currency = form.currency
+  const totals = calculateTotals(form.items, form.discount, form.taxRate)
+  const discountDisplay = totals.discount > 0 ? `−${money(totals.discount, currency)}` : money(0, currency)
+
+  const persistInvoices = (nextInvoices) => {
+    try {
+      window.localStorage.setItem(invoiceStorageKey, JSON.stringify(nextInvoices))
+      setInvoices(nextInvoices)
+      setError('')
+      return true
+    } catch (storageError) {
+      console.error('Unable to save invoices to local storage.', storageError)
+      setError('Could not save this invoice in this browser. Check available storage and try again.')
+      return false
+    }
+  }
+
+  const openNewInvoice = () => {
+    setError('')
+    setFeedback('')
+    setEditingId('')
+    setForm(emptyForm(patients[0]?.id || ''))
+    setDialogOpen(true)
+  }
+
+  const openEditInvoice = (invoice) => {
+    setError('')
+    setFeedback('')
+    setEditingId(invoice.id)
+    setForm({
+      patientId: invoice.patientId,
+      invoiceDate: invoice.invoiceDate,
+      dueDate: invoice.dueDate || '',
+      currency: invoice.currency,
+      discount: String(invoice.discount || 0),
+      taxRate: String(invoice.taxRate || 0),
+      status: invoice.status,
+      notes: invoice.notes || '',
+      items: invoice.items.map((item) => ({ description: item.description, quantity: String(item.quantity), rate: String(item.rate) })),
+    })
+    setDialogOpen(true)
+  }
+
+  const updateForm = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
+  const updateItem = (index, event) => setForm((current) => ({
+    ...current,
+    items: current.items.map((item, itemIndex) => itemIndex === index ? { ...item, [event.target.name]: event.target.value } : item),
+  }))
+  const addItem = () => setForm((current) => ({ ...current, items: [...current.items, newItem()] }))
+  const removeItem = (index) => setForm((current) => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }))
+
+  const saveInvoice = (event) => {
+    event.preventDefault()
+    const patient = patients.find((item) => item.id === form.patientId)
+    if (!patient) {
+      setError('Select a patient before saving the invoice.')
+      return
+    }
+    const validItems = form.items.filter((item) => item.description.trim() && Number(item.quantity) > 0 && item.rate !== '' && Number(item.rate) >= 0)
+    if (validItems.length !== form.items.length || validItems.length === 0) {
+      setError('Add a description, quantity, and non-negative rate for every charge.')
+      return
+    }
+    const currentInvoice = invoices.find((invoice) => invoice.id === editingId)
+    const invoiceItems = validItems.map((item) => ({
+      description: item.description.trim(),
+      quantity: Number(item.quantity),
+      rate: Number(item.rate),
+    }))
+    const invoiceTotals = calculateTotals(invoiceItems, form.discount, form.taxRate)
+    const invoice = {
+      id: editingId || `INV-${localToday().replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+      patientId: patient.id,
+      patientName: patient.name,
+      phone: patient.phone || '',
+      email: patient.email || '',
+      address: patient.address || '',
+      invoiceDate: form.invoiceDate,
+      dueDate: form.dueDate,
+      currency: form.currency,
+      items: invoiceItems,
+      discount: invoiceTotals.discount,
+      taxRate: Number(form.taxRate) || 0,
+      tax: invoiceTotals.tax,
+      subtotal: invoiceTotals.subtotal,
+      total: invoiceTotals.total,
+      status: form.status,
+      notes: form.notes.trim(),
+      createdAt: currentInvoice?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    const nextInvoices = editingId
+      ? invoices.map((item) => item.id === editingId ? invoice : item)
+      : [invoice, ...invoices]
+    if (persistInvoices(nextInvoices)) {
+      setDialogOpen(false)
+      setFeedback(`${editingId ? 'Invoice updated' : 'Invoice created'}: ${invoice.id}`)
+    }
+  }
+
+  const setPaid = (invoice) => {
+    const nextInvoices = invoices.map((item) => item.id === invoice.id ? { ...item, status: 'Paid', paidAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : item)
+    if (persistInvoices(nextInvoices)) setFeedback(`${invoice.id} marked as paid.`)
+  }
+
+  const downloadInvoice = async (invoice) => {
+    try {
+      downloadBlob(await buildInvoicePdf(invoice), invoiceFileName(invoice))
+      setFeedback(`${invoice.id} PDF downloaded.`)
+      setError('')
+    } catch (pdfError) {
+      console.error('Unable to generate the invoice PDF.', pdfError)
+      setError('The PDF could not be generated. Please try again.')
+    }
+  }
+
+  const shareInvoice = async (invoice) => {
+    try {
+      const file = new File([await buildInvoicePdf(invoice)], invoiceFileName(invoice), { type: 'application/pdf' })
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: `Invoice ${invoice.id}`, text: `Invoice for ${invoice.patientName}` })
+        setFeedback(`${invoice.id} shared.`)
+      } else {
+        downloadBlob(file, file.name)
+        setFeedback('PDF downloaded. Attach it in WhatsApp, email, or another sharing app.')
+      }
+      setError('')
+    } catch (shareError) {
+      if (shareError.name === 'AbortError') return
+      console.error('Unable to share the invoice PDF.', shareError)
+      setError('The PDF could not be shared. Use Download PDF and attach it in your sharing app.')
+    }
+  }
+
+  return <section className="billing-page">
+    <div className="page-heading">
+      <div><p className="eyebrow">PATIENT BILLING</p><h1>Billing</h1><p>Create itemized invoices and share patient-ready PDF bills.</p></div>
+      <button className="primary-button" onClick={openNewInvoice} disabled={patients.length === 0}>+ Create invoice</button>
+    </div>
+    <div className="billing-notice"><strong>Private & backend-free:</strong> Invoices are saved in this browser only. Enter your actual service charges; PDFs are generated on your device.</div>
+    {error && <div className="billing-message error" role="alert">{error}</div>}
+    {feedback && !error && <div className="billing-message" role="status">{feedback}</div>}
+    {patients.length === 0 && <div className="billing-message error">No patient records found. <Link to="/patients">Add a patient</Link> before creating an invoice.</div>}
+    <div className="billing-summary">
+      <article className="panel billing-stat"><span>Total invoices</span><strong>{invoices.length}</strong><small>Saved in this browser</small></article>
+      <article className="panel billing-stat"><span>Paid</span><strong>{totalsByCurrency(paidInvoices)}</strong><small>{paidInvoices.length} invoices</small></article>
+      <article className="panel billing-stat"><span>Outstanding</span><strong>{totalsByCurrency(outstandingInvoices)}</strong><small>{outstandingInvoices.length} unpaid</small></article>
+    </div>
+    <article className="panel invoice-directory">
+      <div className="directory-toolbar billing-toolbar">
+        <div className="directory-count"><strong>Invoices</strong><span>{invoices.length} saved bills</span></div>
+        <div className="billing-filters">
+          <label className="directory-search"><span>⌕</span><input aria-label="Search invoices" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search patient or invoice..." /></label>
+          <select aria-label="Filter invoices by payment status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All</option><option>Unpaid</option><option>Paid</option></select>
+        </div>
+      </div>
+      <div className="table-wrap">
+        <table className="invoice-table">
+          <thead><tr><th>Invoice</th><th>Patient</th><th>Invoice date</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>{filteredInvoices.map((invoice) => <tr key={invoice.id}>
+            <td><strong>{invoice.id}</strong></td>
+            <td><div className="invoice-patient"><strong>{invoice.patientName}</strong><small>{invoice.patientId}</small></div></td>
+            <td>{localDate(invoice.invoiceDate)}</td>
+            <td><strong>{money(invoice.total, invoice.currency)}</strong></td>
+            <td><span className={`invoice-status ${invoice.status.toLowerCase()}`}>{invoice.status}</span></td>
+            <td><div className="invoice-actions">
+              <button onClick={() => downloadInvoice(invoice)}>Download PDF</button>
+              <button onClick={() => shareInvoice(invoice)}>Share</button>
+              <button onClick={() => openEditInvoice(invoice)}>Edit</button>
+              {invoice.status !== 'Paid' && <button className="mark-paid" onClick={() => setPaid(invoice)}>Mark paid</button>}
+            </div></td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {filteredInvoices.length === 0 && <div className="invoice-empty">{invoices.length ? 'No invoices match your search or filter.' : 'No invoices yet. Create an invoice to get started.'}</div>}
+    </article>
+    {dialogOpen && <div className="billing-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialogOpen(false) }}>
+      <form className="billing-dialog" role="dialog" aria-modal="true" onSubmit={saveInvoice} aria-labelledby="billing-dialog-title">
+        <div className="billing-dialog-heading"><div><p className="eyebrow">PATIENT INVOICE</p><h2 id="billing-dialog-title">{editingId ? 'Edit invoice' : 'Create invoice'}</h2><p>Itemize each service, medicine, test, or other charge.</p></div><button type="button" className="billing-close" aria-label="Close invoice form" onClick={() => setDialogOpen(false)}>×</button></div>
+        {error && <div className="billing-message error" role="alert">{error}</div>}
+        <div className="billing-form-grid">
+          <label className="billing-wide">Patient<select name="patientId" value={form.patientId} onChange={updateForm} required>{patients.map((patient) => <option value={patient.id} key={patient.id}>{patient.name} · {patient.id}</option>)}</select></label>
+          <label>Invoice date<input name="invoiceDate" type="date" value={form.invoiceDate} onChange={updateForm} required /></label>
+          <label>Due date<input name="dueDate" type="date" value={form.dueDate} onChange={updateForm} /></label>
+          <label>Currency<select name="currency" value={form.currency} onChange={updateForm}>{['INR', 'USD', 'EUR', 'GBP'].map((code) => <option key={code} value={code}>{code}</option>)}</select></label>
+          <label>Payment status<select name="status" value={form.status} onChange={updateForm}><option>Unpaid</option><option>Paid</option></select></label>
+        </div>
+        <div className="billing-items-heading"><div><h3>Bill items</h3><p>Enter the actual charges for this patient.</p></div><button type="button" className="billing-add-item" onClick={addItem}>+ Add item</button></div>
+        <div className="billing-line-items">
+          {form.items.map((item, index) => <div className="billing-line-item" key={index}>
+            <label className="line-description">Description<input name="description" value={item.description} onChange={(event) => updateItem(index, event)} placeholder="Consultation, lab test, medicine..." required /></label>
+            <label>Qty<input name="quantity" type="number" min="1" step="1" value={item.quantity} onChange={(event) => updateItem(index, event)} required /></label>
+            <label>Rate<input name="rate" type="number" min="0" step="0.01" value={item.rate} onChange={(event) => updateItem(index, event)} placeholder="0.00" required /></label>
+            <strong className="line-total">{money((Number(item.quantity) || 0) * (Number(item.rate) || 0), currency)}</strong>
+            <button type="button" className="remove-line" aria-label={`Remove ${item.description || 'bill item'}`} onClick={() => removeItem(index)} disabled={form.items.length === 1}>×</button>
+          </div>)}
+        </div>
+        <div className="billing-adjustments">
+          <label>Discount amount<input name="discount" type="number" min="0" max={totals.subtotal} step="0.01" value={form.discount} onChange={updateForm} /></label>
+          <label>Tax rate (%)<input name="taxRate" type="number" min="0" max="100" step="0.01" value={form.taxRate} onChange={updateForm} /></label>
+          <div className="billing-total-box"><p><span>Subtotal</span><strong>{money(totals.subtotal, currency)}</strong></p><p><span>Discount</span><strong>{discountDisplay}</strong></p><p><span>Tax</span><strong>{money(totals.tax, currency)}</strong></p><p className="grand-total"><span>Total due</span><strong>{money(totals.total, currency)}</strong></p></div>
+        </div>
+        <label className="billing-notes">Notes (optional)<textarea name="notes" value={form.notes} onChange={updateForm} rows="2" placeholder="Payment instructions or other details for the patient" /></label>
+        <div className="billing-dialog-actions"><button type="button" className="secondary-button" onClick={() => setDialogOpen(false)}>Cancel</button><button type="submit" className="primary-button">{editingId ? 'Save changes' : 'Save invoice'}</button></div>
+      </form>
+    </div>}
+  </section>
+}
+
+export default BillingPage
