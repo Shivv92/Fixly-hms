@@ -165,6 +165,11 @@
   background: #e8f7f4;
 }
 
+.invoice-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .invoice-actions .mark-paid {
   border-color: #cce8d9;
   color: #258257;
@@ -234,8 +239,82 @@
 
 .billing-form-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
+}
+
+.billing-patient-picker {
+  position: relative;
+}
+
+.billing-patient-picker > label {
+  display: block;
+  margin-bottom: 6px;
+  color: #607b80;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.billing-patient-picker > input {
+  width: 100%;
+}
+
+.billing-patient-results {
+  display: grid;
+  max-height: 190px;
+  overflow: auto;
+  margin-top: 5px;
+  padding: 4px;
+  border: 1px solid #dcebe8;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 8px 20px #173c4914;
+}
+
+.billing-patient-results button {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #36545f;
+  text-align: left;
+}
+
+.billing-patient-results button:hover,
+.billing-patient-results button[aria-selected="true"] {
+  background: #edf8f5;
+}
+
+.billing-patient-results button strong {
+  font-size: 11px;
+}
+
+.billing-patient-results button span,
+.billing-patient-results p {
+  margin: 0;
+  color: #81959a;
+  font-size: 9px;
+}
+
+.billing-patient-results p {
+  padding: 9px;
+}
+
+.billing-patient-results a {
+  color: #087f82;
+  font-weight: 700;
+}
+
+.billing-selected-patient {
+  margin: 6px 0 0;
+  color: #80959a;
+  font-size: 9px;
+}
+
+.billing-selected-patient strong {
+  color: #287c76;
 }
 
 .billing-form-grid label,

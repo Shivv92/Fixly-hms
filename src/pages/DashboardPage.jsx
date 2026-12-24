@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../styles/dashboard.css'
+import { loadBeds, summarizeBeds } from '../data/bedStorage.js'
 
 const dashboardDate = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date())
 
@@ -113,16 +114,36 @@ const activities = [
 function DashboardPage() {
   const [showAllActivities, setShowAllActivities] = useState(false)
   const [selectedStat, setSelectedStat] = useState(null)
+  const [bedInventory] = useState(() => loadBeds().beds)
+  const bedSummary = summarizeBeds(bedInventory)
+  const dashboardStats = stats.map((stat) => stat.label === 'Available Beds' ? {
+    ...stat,
+    value: String(bedSummary.available),
+    change: `of ${bedSummary.total} beds`,
+    total: bedSummary.total || 1,
+    description: 'Live bed availability based on records saved on this device.',
+    segments: [
+      { label: 'Available', value: bedSummary.available, color: '#25b7ad' },
+      { label: 'Occupied', value: bedSummary.occupied, color: '#5d9fd2' },
+      { label: 'Maintenance', value: bedSummary.maintenance, color: '#e5b34d' },
+    ],
+    highlights: [
+      { label: 'Total capacity', value: String(bedSummary.total) },
+      { label: 'Occupied', value: String(bedSummary.occupied) },
+      { label: 'Under maintenance', value: String(bedSummary.maintenance) },
+    ],
+  } : stat)
+  const occupiedPercent = bedSummary.total ? Math.round(bedSummary.occupied / bedSummary.total * 100) : 0
 
   return <section className="dashboard">
     <div className="page-heading dashboard-heading"><div><p className="eyebrow">HOSPITAL OVERVIEW</p><h1>Good morning, Shivv</h1><p>Here’s what’s happening at Fixly Hospital today.</p></div><div className="heading-actions"><span className="date-pill">▣ &nbsp; {dashboardDate}</span><Link className="primary-button" to="/appointments" state={{ openNewAppointment: true }}>+ New appointment</Link></div></div>
 
-    <div className="metric-grid">{stats.map((stat) => <button className="metric-card detailed-card" type="button" key={stat.label} onClick={() => setSelectedStat(stat)} aria-haspopup="dialog" aria-label={`View ${stat.label} breakdown`}><span className={`metric-icon ${stat.tone}`} aria-hidden="true">{stat.icon}</span><span className="metric-summary"><span>{stat.label}</span><strong>{stat.value}</strong></span><span className="metric-change">↗ {stat.change}</span></button>)}</div>
+    <div className="metric-grid">{dashboardStats.map((stat) => <button className="metric-card detailed-card" type="button" key={stat.label} onClick={() => setSelectedStat(stat)} aria-haspopup="dialog" aria-label={`View ${stat.label} breakdown`}><span className={`metric-icon ${stat.tone}`} aria-hidden="true">{stat.icon}</span><span className="metric-summary"><span>{stat.label}</span><strong>{stat.value}</strong></span><span className="metric-change">↗ {stat.change}</span></button>)}</div>
 
     <div className="dashboard-grid main-panels"><article className="panel patient-panel"><div className="panel-heading"><div><h2>Recent patient registrations</h2><p>New patients added to Fixly HMS</p></div><Link className="text-button" to="/patients">View all <span>→</span></Link></div><div className="table-wrap"><table><thead><tr><th>Patient</th><th>Department</th><th>Assigned doctor</th><th>Registered</th><th></th></tr></thead><tbody>{patients.map((patient) => <tr key={patient.id}><td><div className="patient-cell"><span className={`patient-avatar ${patient.color}`}>{patient.initials}</span><span><strong>{patient.name}</strong><small>{patient.id}</small></span></div></td><td><span className="department-pill">{patient.department}</span></td><td>{patient.doctor}</td><td>{patient.time}</td><td><Link className="more-button" aria-label={`Open ${patient.name} in patient records`} to="/patients">•••</Link></td></tr>)}</tbody></table></div></article>
     <article className="panel appointments-panel"><div className="panel-heading"><div><h2>Upcoming appointments</h2><p>Next consultations today</p></div><Link className="text-button" to="/appointments">Calendar →</Link></div><div className="appointment-list">{appointments.map(([time, period, doctor, patient, speciality, initials]) => <div className="appointment-item" key={`${time}-${doctor}`}><div className="appointment-time"><strong>{time}</strong><small>{period}</small></div><span className="doctor-avatar">{initials}</span><div><strong>{doctor}</strong><p>{patient} · {speciality}</p></div></div>)}</div><Link className="view-schedule" to="/appointments">View full schedule <span>→</span></Link></article></div>
 
-    <div className="dashboard-grid lower-panels"><article className="panel activity-panel"><div className="panel-heading"><div><h2>Hospital activity</h2><p>Latest updates from your teams</p></div><button className="text-button" onClick={() => setShowAllActivities((show) => !show)}>{showAllActivities ? 'Show less ↑' : 'View all →'}</button></div><div className="activity-list">{activities.slice(0, showAllActivities ? activities.length : 4).map(([title, detail, time, icon]) => <div className="activity-item" key={title}><span className="activity-icon">{icon}</span><div><strong>{title}</strong><p>{detail}</p></div><small>{time}</small></div>)}</div></article><article className="panel bed-panel"><div className="panel-heading"><div><h2>Bed availability</h2><p>Current capacity by ward</p></div><Link className="text-button" to="/beds">Manage →</Link></div><div className="bed-figure"><div className="bed-ring"><strong>65<small>%</small></strong><span>Occupied</span></div><div className="bed-stats"><p><span className="legend-dot occupied"></span><strong>78</strong> Occupied beds</p><p><span className="legend-dot available"></span><strong>42</strong> Available beds</p><p><span className="legend-dot maintenance"></span><strong>0</strong> Under maintenance</p></div></div></article></div>
+    <div className="dashboard-grid lower-panels"><article className="panel activity-panel"><div className="panel-heading"><div><h2>Hospital activity</h2><p>Latest updates from your teams</p></div><button className="text-button" onClick={() => setShowAllActivities((show) => !show)}>{showAllActivities ? 'Show less ↑' : 'View all →'}</button></div><div className="activity-list">{activities.slice(0, showAllActivities ? activities.length : 4).map(([title, detail, time, icon]) => <div className="activity-item" key={title}><span className="activity-icon">{icon}</span><div><strong>{title}</strong><p>{detail}</p></div><small>{time}</small></div>)}</div></article><article className="panel bed-panel"><div className="panel-heading"><div><h2>Bed availability</h2><p>Current capacity by ward</p></div><Link className="text-button" to="/beds">Manage →</Link></div><div className="bed-figure"><div className="bed-ring"><strong>{occupiedPercent}<small>%</small></strong><span>Occupied</span></div><div className="bed-stats"><p><span className="legend-dot occupied"></span><strong>{bedSummary.occupied}</strong> Occupied beds</p><p><span className="legend-dot available"></span><strong>{bedSummary.available}</strong> Available beds</p><p><span className="legend-dot maintenance"></span><strong>{bedSummary.maintenance}</strong> Under maintenance</p></div></div></article></div>
     {selectedStat && <MetricDetails stat={selectedStat} onClose={() => setSelectedStat(null)} />}
   </section>
 }
