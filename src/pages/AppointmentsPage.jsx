@@ -1,16 +1,11 @@
 import { useLocation } from 'react-router-dom'
 import { useMemo, useState } from 'react'
+import { demoAppointments, demoDoctors, demoPatients } from '../data/demoRecords.js'
 import '../styles/appointments.css'
 
 const appointmentKey = 'fixly-hms-appointments'
-const fallbackPatients = [{ id: 'FH-10982', name: 'Olivia Mitchell' }, { id: 'FH-10981', name: 'Ethan Williams' }, { id: 'FH-10980', name: 'Sophia Johnson' }, { id: 'FH-10979', name: 'Liam Anderson' }, { id: 'FH-10978', name: 'Emma Thompson' }]
-const fallbackDoctors = [{ id: 'DR-1001', name: 'Dr. Sarah Collins', department: 'Cardiology' }, { id: 'DR-1002', name: 'Dr. James Lee', department: 'Orthopedics' }, { id: 'DR-1003', name: 'Dr. Emily Davis', department: 'Pediatrics' }, { id: 'DR-1004', name: 'Dr. Robert Allen', department: 'Neurology' }, { id: 'DR-1005', name: 'Dr. Priya Shah', department: 'Dermatology' }]
-const demo = [
-  { id: 'APT-2041', patientId: 'FH-10982', patientName: 'Olivia Mitchell', doctorId: 'DR-1001', doctorName: 'Dr. Sarah Collins', department: 'Cardiology', date: '2026-11-01', time: '09:30', status: 'Scheduled' },
-  { id: 'APT-2042', patientId: 'FH-10981', patientName: 'Ethan Williams', doctorId: 'DR-1002', doctorName: 'Dr. James Lee', department: 'Orthopedics', date: '2026-11-01', time: '10:00', status: 'Scheduled' },
-  { id: 'APT-2043', patientId: 'FH-10980', patientName: 'Sophia Johnson', doctorId: 'DR-1003', doctorName: 'Dr. Emily Davis', department: 'Pediatrics', date: '2026-10-31', time: '11:15', status: 'Completed' },
-  { id: 'APT-2044', patientId: 'FH-10979', patientName: 'Liam Anderson', doctorId: 'DR-1004', doctorName: 'Dr. Robert Allen', department: 'Neurology', date: '2026-10-30', time: '14:00', status: 'Cancelled' },
-]
+const fallbackPatients = demoPatients
+const fallbackDoctors = demoDoctors
 const date = new Date()
 const localToday = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const empty = { id: '', patientId: '', doctorId: '', date: localToday, time: '09:00', status: 'Scheduled' }
@@ -21,13 +16,13 @@ function AppointmentsPage() {
   const location = useLocation()
   const patients = read('fixly-hms-patients', fallbackPatients)
   const doctors = read('fixly-hms-doctors', fallbackDoctors)
-  const [appointments, setAppointments] = useState(() => read(appointmentKey, demo))
+  const [appointments, setAppointments] = useState(() => read(appointmentKey, demoAppointments))
   const [query, setQuery] = useState('')
   const [dateFilter, setDateFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [modal, setModal] = useState(() => location.state?.openNewAppointment ? 'form' : null)
   const [form, setForm] = useState(() => location.state?.openNewAppointment
-    ? { ...empty, id: `APT-${2041 + read(appointmentKey, demo).length}`, patientId: patients[0]?.id || '', doctorId: doctors[0]?.id || '' }
+    ? { ...empty, id: `APT-${2041 + read(appointmentKey, demoAppointments).length}`, patientId: patients[0]?.id || '', doctorId: doctors[0]?.id || '' }
     : empty)
   const filtered = useMemo(() => appointments.filter((item) => { const term = `${item.id} ${item.patientName} ${item.doctorName} ${item.department}`.toLowerCase().includes(query.toLowerCase()); return term && (!dateFilter || item.date === dateFilter) && (statusFilter === 'All' || item.status === statusFilter) }), [appointments, query, dateFilter, statusFilter])
   const persist = (next) => { setAppointments(next); localStorage.setItem(appointmentKey, JSON.stringify(next)) }

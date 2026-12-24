@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAppSettings } from '../../context/useAppSettings.js'
 
 function TopNavigation() {
   const [search, setSearch] = useState('')
   const [openPanel, setOpenPanel] = useState(null)
   const navigate = useNavigate()
+  const { settings } = useAppSettings()
+  const adminInitial = settings.adminName.trim().charAt(0).toUpperCase() || 'A'
 
   const togglePanel = (panel) => setOpenPanel((current) => current === panel ? null : panel)
   const submitSearch = (event) => {
@@ -30,8 +33,8 @@ function TopNavigation() {
           {openPanel === 'notifications' && <div className="top-popover"><strong>Notifications</strong><p>Review upcoming visits and appointment updates.</p><Link to="/appointments" onClick={() => setOpenPanel(null)}>View appointments →</Link></div>}
         </div>
         <div className="top-popover-anchor">
-          <button className="profile-button" type="button" aria-label="Shivv profile" aria-expanded={openPanel === 'profile'} onClick={() => togglePanel('profile')}><span className="avatar">S</span><span className="profile-copy"><strong>Shivv</strong><small>Administrator</small></span><span className="chevron">⌄</span></button>
-          {openPanel === 'profile' && <div className="top-popover profile-popover"><strong>Shivv</strong><p>Administrator</p><Link to="/settings" onClick={() => setOpenPanel(null)}>Settings →</Link></div>}
+          <button className="profile-button" type="button" aria-label={`${settings.adminName} profile`} aria-expanded={openPanel === 'profile'} onClick={() => togglePanel('profile')}><span className="avatar">{adminInitial}</span><span className="profile-copy"><strong>{settings.adminName}</strong><small>Administrator</small></span><span className="chevron">⌄</span></button>
+          {openPanel === 'profile' && <div className="top-popover profile-popover"><strong>{settings.adminName}</strong><p>Administrator</p><Link to="/settings" onClick={() => setOpenPanel(null)}>Settings →</Link></div>}
         </div>
       </div>
     </header>

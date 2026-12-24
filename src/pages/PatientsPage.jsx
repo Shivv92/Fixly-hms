@@ -1,15 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { demoPatients } from '../data/demoRecords.js'
 import '../styles/patients.css'
 
 const storageKey = 'fixly-hms-patients'
-const demoPatients = [
-  { id: 'FH-10982', name: 'Olivia Mitchell', age: '32', gender: 'Female', phone: '+1 202 555 0147', email: 'olivia.mitchell@example.com', bloodGroup: 'O+', address: '1824 Willow Street, Boston, MA', registrationDate: '2026-10-30' },
-  { id: 'FH-10981', name: 'Ethan Williams', age: '45', gender: 'Male', phone: '+1 202 555 0182', email: 'ethan.williams@example.com', bloodGroup: 'A+', address: '743 Pine Avenue, Chicago, IL', registrationDate: '2026-10-29' },
-  { id: 'FH-10980', name: 'Sophia Johnson', age: '8', gender: 'Female', phone: '+1 202 555 0163', email: 'sophia.johnson@example.com', bloodGroup: 'B+', address: '91 Maple Lane, Austin, TX', registrationDate: '2026-10-28' },
-  { id: 'FH-10979', name: 'Liam Anderson', age: '58', gender: 'Male', phone: '+1 202 555 0129', email: 'liam.anderson@example.com', bloodGroup: 'AB+', address: '447 Lake Road, Seattle, WA', registrationDate: '2026-10-27' },
-  { id: 'FH-10978', name: 'Emma Thompson', age: '27', gender: 'Female', phone: '+1 202 555 0158', email: 'emma.thompson@example.com', bloodGroup: 'A-', address: '620 Cedar Drive, Denver, CO', registrationDate: '2026-10-26' },
-]
 
 const blankPatient = { id: '', name: '', age: '', gender: 'Female', phone: '', email: '', bloodGroup: 'O+', address: '', registrationDate: new Date().toISOString().slice(0, 10) }
 const initials = (name) => name.split(' ').map((word) => word[0]).slice(0, 2).join('')

@@ -1,15 +1,9 @@
 import { useMemo, useState } from 'react'
+import { demoDoctors } from '../data/demoRecords.js'
 import '../styles/doctors.css'
 import { formatRupees } from '../utils/currency.js'
 
 const key = 'fixly-hms-doctors'
-const demo = [
-  { id: 'DR-1001', name: 'Dr. Sarah Collins', specialization: 'Cardiologist', department: 'Cardiology', phone: '+1 202 555 0101', email: 'sarah.collins@fixlyhospital.com', days: 'Mon, Tue, Thu, Fri', fees: '180', availability: 'Available' },
-  { id: 'DR-1002', name: 'Dr. James Lee', specialization: 'Orthopedic Surgeon', department: 'Orthopedics', phone: '+1 202 555 0102', email: 'james.lee@fixlyhospital.com', days: 'Mon, Wed, Fri', fees: '160', availability: 'In consultation' },
-  { id: 'DR-1003', name: 'Dr. Emily Davis', specialization: 'Pediatrician', department: 'Pediatrics', phone: '+1 202 555 0103', email: 'emily.davis@fixlyhospital.com', days: 'Tue, Wed, Thu, Sat', fees: '140', availability: 'Available' },
-  { id: 'DR-1004', name: 'Dr. Robert Allen', specialization: 'Neurologist', department: 'Neurology', phone: '+1 202 555 0104', email: 'robert.allen@fixlyhospital.com', days: 'Mon, Tue, Wed', fees: '220', availability: 'Off duty' },
-  { id: 'DR-1005', name: 'Dr. Priya Shah', specialization: 'Dermatologist', department: 'Dermatology', phone: '+1 202 555 0105', email: 'priya.shah@fixlyhospital.com', days: 'Thu, Fri, Sat', fees: '150', availability: 'Available' },
-]
 const empty = { id: '', name: '', specialization: '', department: '', phone: '', email: '', days: '', fees: '', availability: 'Available' }
 const initials = (name) => name.replace('Dr. ', '').split(' ').map((part) => part[0]).slice(0, 2).join('')
 const statusClass = (availability) => availability.toLowerCase().replace(' ', '-')
@@ -17,7 +11,7 @@ const statusClass = (availability) => availability.toLowerCase().replace(' ', '-
 function loadDoctors() {
   try {
     const stored = localStorage.getItem(key)
-    if (stored === null) return { doctors: demo, error: '' }
+    if (stored === null) return { doctors: demoDoctors, error: '' }
     const doctors = JSON.parse(stored)
     if (!Array.isArray(doctors)) throw new Error('Stored doctors are not a list.')
     return {
@@ -30,7 +24,7 @@ function loadDoctors() {
     }
   } catch (error) {
     console.error('Unable to read doctor records from local storage.', error)
-    return { doctors: demo, error: 'Doctor records could not be read. Browser storage may need attention.' }
+    return { doctors: demoDoctors, error: 'Doctor records could not be read. Browser storage may need attention.' }
   }
 }
 
