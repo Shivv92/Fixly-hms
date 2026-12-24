@@ -1,3 +1,5 @@
+export const appDataResetKey = 'fixly-hms-data-reset'
+
 export function readRecordArray(key, fallback, isValidRecord) {
   try {
     const stored = window.localStorage.getItem(key)

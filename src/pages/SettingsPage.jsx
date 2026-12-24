@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { defaultSettings } from '../data/settings.js'
 import { useAppSettings } from '../context/useAppSettings.js'
+import { appDataResetKey } from '../data/recordStorage.js'
 import '../styles/settings.css'
 
 const storageKeys = [
@@ -11,6 +12,8 @@ const storageKeys = [
   'fixly-hms-invoices',
   'fixly-hms-settings',
 ]
+
+const clearDataConfirmation = 'Permanently delete all Fixly HMS records and settings stored in this browser? This cannot be undone. Download a backup first if you need to keep anything. This only clears this browser on this device.'
 
 function SettingsPage() {
   const { settings, saveSettings, error: settingsError } = useAppSettings()
@@ -63,6 +66,49 @@ function SettingsPage() {
     } catch (saveError) {
       console.error('Unable to reset application settings.', saveError)
       setError('Settings could not be reset in this browser. Check available storage and try again.')
+    }
+  }
+
+  const clearAllData = () => {
+    if (!window.confirm(clearDataConfirmation)) return
+
+    let snapshot
+    try {
+      snapshot = storageKeys.map((key) => [key, window.localStorage.getItem(key)])
+    } catch (storageError) {
+      console.error('Unable to inspect application data before clearing it.', storageError)
+      setError('Browser storage could not be read, so no data was cleared.')
+      setMessage('')
+      return
+    }
+
+    try {
+      window.localStorage.setItem(appDataResetKey, String(Date.now()))
+      storageKeys.forEach((key) => window.localStorage.removeItem(key))
+      window.localStorage.removeItem(appDataResetKey)
+      window.location.reload()
+    } catch (clearError) {
+      console.error('Unable to clear all application data.', clearError)
+      let restoreFailed = false
+      snapshot.forEach(([key, value]) => {
+        try {
+          if (value === null) window.localStorage.removeItem(key)
+          else window.localStorage.setItem(key, value)
+        } catch (restoreError) {
+          restoreFailed = true
+          console.error(`Unable to restore ${key} after a failed data clear.`, restoreError)
+        }
+      })
+      try {
+        window.localStorage.removeItem(appDataResetKey)
+      } catch (markerError) {
+        restoreFailed = true
+        console.error('Unable to remove the data-clear signal after a failed reset.', markerError)
+      }
+      setError(restoreFailed
+        ? 'Data clearing was incomplete and the browser could not restore all records. Check or restore your downloaded backup.'
+        : 'Data could not be cleared. Existing records were restored where possible.')
+      setMessage('')
     }
   }
 
@@ -125,6 +171,11 @@ function SettingsPage() {
         <div className="settings-card-heading"><span className="settings-icon">⇩</span><div><h2>Your data</h2><p>Records stay in this browser and are not sent to a server.</p></div></div>
         <p className="settings-data-note">The backup includes saved patient and billing information. Keep the downloaded file private.</p>
         <button className="secondary-button" type="button" onClick={exportData}>Download data backup</button>
+      </article>
+      <article className="panel settings-card settings-clear-card">
+        <div className="settings-card-heading"><span className="settings-icon settings-danger-icon">!</span><div><h2>Start a new HMS</h2><p>Remove the records and preferences saved by Fixly HMS in this browser.</p></div></div>
+        <p className="settings-data-note">This permanently deletes patients, doctors, appointments, beds, invoices, and hospital settings from this browser on this device. It does not delete data on other devices or downloaded backups.</p>
+        <button className="danger-button" type="button" onClick={clearAllData}>Clear all local data</button>
       </article>
       <div className="settings-actions"><span>Changes are stored locally on this device.</span><button className="primary-button" type="submit">Save settings</button></div>
     </form>

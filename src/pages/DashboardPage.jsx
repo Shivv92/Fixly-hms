@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../styles/dashboard.css'
 import { loadBeds, summarizeBeds } from '../data/bedStorage.js'
-import { demoAppointments, demoDoctors, demoPatients } from '../data/demoRecords.js'
 import { isAppointmentRecord, isDoctorRecord, isPatientRecord, readRecordArray } from '../data/recordStorage.js'
 import { useAppSettings } from '../context/useAppSettings.js'
 
@@ -31,9 +30,9 @@ function DashboardPage() {
   const { settings } = useAppSettings()
   const [showAllActivities, setShowAllActivities] = useState(false)
   const [selectedStat, setSelectedStat] = useState(null)
-  const [patientState] = useState(() => readRecordArray(recordKeys.patients, demoPatients, isPatientRecord))
-  const [doctorState] = useState(() => readRecordArray(recordKeys.doctors, demoDoctors, isDoctorRecord))
-  const [appointmentState] = useState(() => readRecordArray(recordKeys.appointments, demoAppointments, isAppointmentRecord))
+  const [patientState] = useState(() => readRecordArray(recordKeys.patients, [], isPatientRecord))
+  const [doctorState] = useState(() => readRecordArray(recordKeys.doctors, [], isDoctorRecord))
+  const [appointmentState] = useState(() => readRecordArray(recordKeys.appointments, [], isAppointmentRecord))
   const [bedState] = useState(loadBeds)
   const patients = patientState.records
   const doctors = doctorState.records

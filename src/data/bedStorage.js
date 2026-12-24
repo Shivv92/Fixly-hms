@@ -2,23 +2,8 @@ import { isBedRecord, readRecordArray } from './recordStorage.js'
 
 export const bedStorageKey = 'fixly-hms-beds'
 
-export const demoBeds = [
-  { bedId: 'BED-101', ward: 'General Ward', room: '101', type: 'Standard', status: 'Occupied', patientId: 'FH-10982', patientName: 'Olivia Mitchell' },
-  { bedId: 'BED-102', ward: 'General Ward', room: '101', type: 'Standard', status: 'Occupied', patientId: 'FH-10981', patientName: 'Ethan Williams' },
-  { bedId: 'BED-103', ward: 'General Ward', room: '102', type: 'Standard', status: 'Available', patientId: '', patientName: '' },
-  { bedId: 'BED-104', ward: 'General Ward', room: '102', type: 'Standard', status: 'Available', patientId: '', patientName: '' },
-  { bedId: 'BED-105', ward: 'General Ward', room: '103', type: 'Standard', status: 'Occupied', patientId: 'FH-10980', patientName: 'Sophia Johnson' },
-  { bedId: 'BED-106', ward: 'General Ward', room: '103', type: 'Standard', status: 'Available', patientId: '', patientName: '' },
-  { bedId: 'BED-107', ward: 'ICU', room: '201', type: 'Critical care', status: 'Occupied', patientId: 'FH-10979', patientName: 'Liam Anderson' },
-  { bedId: 'BED-108', ward: 'ICU', room: '201', type: 'Critical care', status: 'Available', patientId: '', patientName: '' },
-  { bedId: 'BED-109', ward: 'ICU', room: '202', type: 'Critical care', status: 'Maintenance', patientId: '', patientName: '' },
-  { bedId: 'BED-110', ward: 'Pediatrics', room: '301', type: 'Pediatric', status: 'Occupied', patientId: 'FH-10978', patientName: 'Emma Thompson' },
-  { bedId: 'BED-111', ward: 'Pediatrics', room: '301', type: 'Pediatric', status: 'Available', patientId: '', patientName: '' },
-  { bedId: 'BED-112', ward: 'Pediatrics', room: '302', type: 'Pediatric', status: 'Available', patientId: '', patientName: '' },
-]
-
 export function loadBeds() {
-  const result = readRecordArray(bedStorageKey, demoBeds, isBedRecord)
+  const result = readRecordArray(bedStorageKey, [], isBedRecord)
   return { beds: result.records, error: result.error }
 }
 

@@ -1,6 +1,5 @@
 import { useLocation } from 'react-router-dom'
 import { useMemo, useState } from 'react'
-import { demoAppointments, demoDoctors, demoPatients } from '../data/demoRecords.js'
 import { isAppointmentRecord, isDoctorRecord, isPatientRecord, nextRecordId, readRecordArray, writeRecordArray } from '../data/recordStorage.js'
 import '../styles/appointments.css'
 
@@ -19,9 +18,9 @@ const formatDate = (value) => {
 
 function AppointmentsPage() {
   const location = useLocation()
-  const [patientState] = useState(() => readRecordArray(patientKey, demoPatients, isPatientRecord))
-  const [doctorState] = useState(() => readRecordArray(doctorKey, demoDoctors, isDoctorRecord))
-  const [initialAppointments] = useState(() => readRecordArray(appointmentKey, demoAppointments, isAppointmentRecord))
+  const [patientState] = useState(() => readRecordArray(patientKey, [], isPatientRecord))
+  const [doctorState] = useState(() => readRecordArray(doctorKey, [], isDoctorRecord))
+  const [initialAppointments] = useState(() => readRecordArray(appointmentKey, [], isAppointmentRecord))
   const patients = patientState.records
   const doctors = doctorState.records
   const [appointments, setAppointments] = useState(initialAppointments.records)

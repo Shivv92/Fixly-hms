@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAppSettings } from '../context/useAppSettings.js'
-import { demoDoctors } from '../data/demoRecords.js'
 import '../styles/billing.css'
 import { formatRupees, formatRupeesForPdf } from '../utils/currency.js'
 import { calculateInvoiceTotals, sumInvoiceTotals, validateInvoice } from '../utils/billing.js'
@@ -10,13 +9,6 @@ import { isDoctorRecord, isInvoiceRecord, isPatientRecord, readRecordArray, writ
 const invoiceStorageKey = 'fixly-hms-invoices'
 const patientStorageKey = 'fixly-hms-patients'
 const doctorStorageKey = 'fixly-hms-doctors'
-const demoPatients = [
-  { id: 'FH-10982', name: 'Olivia Mitchell', phone: '+1 202 555 0147', email: 'olivia.mitchell@example.com', address: '1824 Willow Street, Boston, MA' },
-  { id: 'FH-10981', name: 'Ethan Williams', phone: '+1 202 555 0182', email: 'ethan.williams@example.com', address: '743 Pine Avenue, Chicago, IL' },
-  { id: 'FH-10980', name: 'Sophia Johnson', phone: '+1 202 555 0163', email: 'sophia.johnson@example.com', address: '91 Maple Lane, Austin, TX' },
-  { id: 'FH-10979', name: 'Liam Anderson', phone: '+1 202 555 0129', email: 'liam.anderson@example.com', address: '447 Lake Road, Seattle, WA' },
-  { id: 'FH-10978', name: 'Emma Thompson', phone: '+1 202 555 0158', email: 'emma.thompson@example.com', address: '620 Cedar Drive, Denver, CO' },
-]
 const localToday = () => {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -237,8 +229,8 @@ function downloadBlob(blob, filename) {
 
 function BillingPage() {
   const { settings } = useAppSettings()
-  const [patientCollection] = useState(() => readRecordArray(patientStorageKey, demoPatients, isPatientRecord))
-  const [doctorCollection] = useState(() => readRecordArray(doctorStorageKey, demoDoctors, isDoctorRecord))
+  const [patientCollection] = useState(() => readRecordArray(patientStorageKey, [], isPatientRecord))
+  const [doctorCollection] = useState(() => readRecordArray(doctorStorageKey, [], isDoctorRecord))
   const [initialInvoices] = useState(() => readRecordArray(invoiceStorageKey, [], isInvoiceRecord))
   const [patients] = useState(patientCollection.records)
   const doctors = doctorCollection.error

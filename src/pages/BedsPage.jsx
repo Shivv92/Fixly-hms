@@ -4,17 +4,10 @@ import { isPatientRecord, readRecordArray } from '../data/recordStorage.js'
 import '../styles/beds.css'
 
 const patientStorageKey = 'fixly-hms-patients'
-const demoPatients = [
-  { id: 'FH-10982', name: 'Olivia Mitchell' },
-  { id: 'FH-10981', name: 'Ethan Williams' },
-  { id: 'FH-10980', name: 'Sophia Johnson' },
-  { id: 'FH-10979', name: 'Liam Anderson' },
-  { id: 'FH-10978', name: 'Emma Thompson' },
-]
 const statuses = ['Available', 'Occupied', 'Maintenance']
 
 function loadPatients() {
-  const result = readRecordArray(patientStorageKey, demoPatients, isPatientRecord)
+  const result = readRecordArray(patientStorageKey, [], isPatientRecord)
   return { patients: result.records, error: result.error }
 }
 

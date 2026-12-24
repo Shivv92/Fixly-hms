@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { demoDoctors } from '../data/demoRecords.js'
 import { isDoctorRecord, nextRecordId, readRecordArray, writeRecordArray } from '../data/recordStorage.js'
 import '../styles/doctors.css'
 import { formatRupees } from '../utils/currency.js'
@@ -10,7 +9,7 @@ const initials = (name) => name.replace('Dr. ', '').split(' ').map((part) => par
 const statusClass = (availability) => availability.toLowerCase().replace(' ', '-')
 
 function loadDoctors() {
-  const result = readRecordArray(key, demoDoctors, isDoctorRecord)
+  const result = readRecordArray(key, [], isDoctorRecord)
   return {
     doctors: result.records.map((doctor) => ({
       ...doctor,

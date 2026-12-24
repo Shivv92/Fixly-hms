@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { demoBeds } from '../data/bedStorage.js'
-import { demoPatients } from '../data/demoRecords.js'
 import { isBedRecord, isPatientRecord, nextRecordId, readRecordArray, writeRecordArray } from '../data/recordStorage.js'
 import '../styles/patients.css'
 
@@ -15,7 +13,7 @@ const readableDate = (date) => new Date(`${date}T00:00:00`).toLocaleDateString('
 function PatientsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('search') || ''
-  const [initialState] = useState(() => readRecordArray(storageKey, demoPatients, isPatientRecord))
+  const [initialState] = useState(() => readRecordArray(storageKey, [], isPatientRecord))
   const [patients, setPatients] = useState(initialState.records)
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState(blankPatient)
@@ -72,7 +70,7 @@ function PatientsPage() {
     if (persist(nextPatients)) setModal(null)
   }
   const removePatient = (patient) => {
-    const beds = readRecordArray(bedStorageKey, demoBeds, isBedRecord)
+    const beds = readRecordArray(bedStorageKey, [], isBedRecord)
     if (beds.error) {
       setError('Could not verify bed assignments, so this patient was not deleted.')
       return
