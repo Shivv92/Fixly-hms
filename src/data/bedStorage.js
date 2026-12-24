@@ -1,3 +1,5 @@
+import { isBedRecord, readRecordArray } from './recordStorage.js'
+
 export const bedStorageKey = 'fixly-hms-beds'
 
 export const demoBeds = [
@@ -16,16 +18,8 @@ export const demoBeds = [
 ]
 
 export function loadBeds() {
-  try {
-    const stored = window.localStorage.getItem(bedStorageKey)
-    if (stored === null) return { beds: demoBeds, error: '' }
-    const beds = JSON.parse(stored)
-    if (!Array.isArray(beds)) throw new Error('Stored beds are not a list.')
-    return { beds, error: '' }
-  } catch (error) {
-    console.error('Unable to read beds from local storage.', error)
-    return { beds: demoBeds, error: 'Saved bed data could not be read. Browser storage may need attention.' }
-  }
+  const result = readRecordArray(bedStorageKey, demoBeds, isBedRecord)
+  return { beds: result.records, error: result.error }
 }
 
 export function summarizeBeds(beds) {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { bedStorageKey, loadBeds, summarizeBeds } from '../data/bedStorage.js'
+import { isPatientRecord, readRecordArray } from '../data/recordStorage.js'
 import '../styles/beds.css'
 
 const patientStorageKey = 'fixly-hms-patients'
@@ -13,16 +14,8 @@ const demoPatients = [
 const statuses = ['Available', 'Occupied', 'Maintenance']
 
 function loadPatients() {
-  try {
-    const stored = window.localStorage.getItem(patientStorageKey)
-    if (stored === null) return { patients: demoPatients, error: '' }
-    const patients = JSON.parse(stored)
-    if (!Array.isArray(patients)) throw new Error('Stored patients are not a list.')
-    return { patients, error: '' }
-  } catch (error) {
-    console.error('Unable to read patients for bed assignment.', error)
-    return { patients: demoPatients, error: 'Patient records could not be read. Browser storage may need attention.' }
-  }
+  const result = readRecordArray(patientStorageKey, demoPatients, isPatientRecord)
+  return { patients: result.records, error: result.error }
 }
 
 function blankBed(bedId = '') {
@@ -53,6 +46,10 @@ function BedsPage() {
     .sort((a, b) => a.bedId.localeCompare(b.bedId, undefined, { numeric: true })), [beds, query, statusFilter, wardFilter])
 
   const persistBeds = (nextBeds) => {
+    if (initialBedState.error) {
+      setError(initialBedState.error)
+      return false
+    }
     try {
       window.localStorage.setItem(bedStorageKey, JSON.stringify(nextBeds))
       setBeds(nextBeds)
@@ -111,6 +108,10 @@ function BedsPage() {
       return
     }
     const patient = form.status === 'Occupied' ? patients.find((item) => item.id === form.patientId) : null
+    if (form.status === 'Occupied' && initialPatientState.error) {
+      setError('Patient records could not be verified, so an occupied bed cannot be saved.')
+      return
+    }
     if (form.status === 'Occupied' && !patient) {
       setError('Select the patient assigned to this occupied bed.')
       return

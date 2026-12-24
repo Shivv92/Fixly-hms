@@ -3,25 +3,13 @@ import { Link } from 'react-router-dom'
 import '../styles/dashboard.css'
 import { loadBeds, summarizeBeds } from '../data/bedStorage.js'
 import { demoAppointments, demoDoctors, demoPatients } from '../data/demoRecords.js'
+import { isAppointmentRecord, isDoctorRecord, isPatientRecord, readRecordArray } from '../data/recordStorage.js'
 import { useAppSettings } from '../context/useAppSettings.js'
 
 const recordKeys = {
   patients: 'fixly-hms-patients',
   doctors: 'fixly-hms-doctors',
   appointments: 'fixly-hms-appointments',
-}
-
-function readRecords(key, fallback) {
-  try {
-    const stored = window.localStorage.getItem(key)
-    if (stored === null) return { records: fallback, error: '' }
-    const records = JSON.parse(stored)
-    if (!Array.isArray(records)) throw new Error('Stored records are not a list.')
-    return { records, error: '' }
-  } catch (error) {
-    console.error(`Unable to read ${key} for the dashboard.`, error)
-    return { records: fallback, error: 'Some dashboard totals could not be calculated from saved records. Review browser storage.' }
-  }
 }
 
 function localDateKey(date = new Date()) {
@@ -43,9 +31,9 @@ function DashboardPage() {
   const { settings } = useAppSettings()
   const [showAllActivities, setShowAllActivities] = useState(false)
   const [selectedStat, setSelectedStat] = useState(null)
-  const [patientState] = useState(() => readRecords(recordKeys.patients, demoPatients))
-  const [doctorState] = useState(() => readRecords(recordKeys.doctors, demoDoctors))
-  const [appointmentState] = useState(() => readRecords(recordKeys.appointments, demoAppointments))
+  const [patientState] = useState(() => readRecordArray(recordKeys.patients, demoPatients, isPatientRecord))
+  const [doctorState] = useState(() => readRecordArray(recordKeys.doctors, demoDoctors, isDoctorRecord))
+  const [appointmentState] = useState(() => readRecordArray(recordKeys.appointments, demoAppointments, isAppointmentRecord))
   const [bedState] = useState(loadBeds)
   const patients = patientState.records
   const doctors = doctorState.records

@@ -4,6 +4,7 @@ import { useAppSettings } from '../context/useAppSettings.js'
 import '../styles/billing.css'
 import { formatRupees, formatRupeesForPdf } from '../utils/currency.js'
 import { calculateInvoiceTotals, sumInvoiceTotals, validateInvoice } from '../utils/billing.js'
+import { isInvoiceRecord, isPatientRecord, readRecordArray, writeRecordArray } from '../data/recordStorage.js'
 
 const invoiceStorageKey = 'fixly-hms-invoices'
 const patientStorageKey = 'fixly-hms-patients'
@@ -30,26 +31,15 @@ const emptyForm = (patientId = '', defaultTaxRate = '0') => ({
   items: [newItem()],
 })
 
-function readCollection(key, fallback) {
-  try {
-    const stored = window.localStorage.getItem(key)
-    if (stored === null) return { value: fallback, error: '' }
-    const value = JSON.parse(stored)
-    if (!Array.isArray(value)) throw new Error('Stored data is not a list.')
-    return { value, error: '' }
-  } catch (error) {
-    console.error(`Unable to read ${key} from local storage.`, error)
-    return { value: fallback, error: 'Some saved billing or patient data could not be read. Check browser storage before continuing.' }
-  }
-}
-
 function localDate(date) {
   if (!date) return '—'
   return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 function invoiceFileName(invoice) {
-  return `${invoice.id}-${invoice.patientName.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')}.pdf`
+  const id = String(invoice.id).replace(/[^a-z0-9_-]/gi, '-')
+  const patient = String(invoice.patientName).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')
+  return `${id}-${patient || 'patient'}.pdf`
 }
 
 async function buildInvoicePdf(invoice, settings) {
@@ -223,10 +213,10 @@ function downloadBlob(blob, filename) {
 
 function BillingPage() {
   const { settings } = useAppSettings()
-  const [patientCollection] = useState(() => readCollection(patientStorageKey, demoPatients))
-  const [initialInvoices] = useState(() => readCollection(invoiceStorageKey, []))
-  const [patients] = useState(patientCollection.value)
-  const [invoices, setInvoices] = useState(() => initialInvoices.value.map((invoice) => {
+  const [patientCollection] = useState(() => readRecordArray(patientStorageKey, demoPatients, isPatientRecord))
+  const [initialInvoices] = useState(() => readRecordArray(invoiceStorageKey, [], isInvoiceRecord))
+  const [patients] = useState(patientCollection.records)
+  const [invoices, setInvoices] = useState(() => initialInvoices.records.map((invoice) => {
     const previousCurrency = invoice.currency && invoice.currency !== 'INR' ? invoice.currency : invoice.previousCurrency
     return {
       ...invoice,
@@ -261,8 +251,12 @@ function BillingPage() {
   const discountDisplay = totals.discount > 0 ? `−${formatRupees(totals.discount)}` : formatRupees(0)
 
   const persistInvoices = (nextInvoices) => {
+    if (patientCollection.error || initialInvoices.error) {
+      setError([patientCollection.error, initialInvoices.error].filter(Boolean).join(' '))
+      return false
+    }
     try {
-      window.localStorage.setItem(invoiceStorageKey, JSON.stringify(nextInvoices))
+      writeRecordArray(invoiceStorageKey, nextInvoices)
       setInvoices(nextInvoices)
       setError('')
       return true
@@ -315,6 +309,10 @@ function BillingPage() {
     const patient = patients.find((item) => item.id === form.patientId)
     if (!patient) {
       setError('Select a patient before saving the invoice.')
+      return
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.invoiceDate) || (form.dueDate && form.dueDate < form.invoiceDate)) {
+      setError('Enter a valid invoice date and a due date that is not before the invoice date.')
       return
     }
     const validationError = validateInvoice(form.items, form.discount, form.taxRate)
@@ -395,7 +393,7 @@ function BillingPage() {
       }
       setError('')
     } catch (shareError) {
-      if (shareError.name === 'AbortError') return
+      if (shareError?.name === 'AbortError') return
       console.error('Unable to share the invoice PDF.', shareError)
       setError('The PDF could not be shared. Use Download PDF and attach it in your sharing app.')
     }
