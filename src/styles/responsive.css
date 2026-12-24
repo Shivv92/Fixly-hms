@@ -1,3 +1,10 @@
+@media (max-width: 820px) {
+  .top-search input {
+    display: block;
+    width: clamp(120px, 24vw, 240px);
+  }
+}
+
 @media (max-width: 700px) {
   .app-shell {
     padding-bottom: calc(64px + env(safe-area-inset-bottom));
