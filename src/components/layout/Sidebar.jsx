@@ -1,19 +1,21 @@
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { useAppSettings } from '../../context/useAppSettings.js'
 
 const navigation = [['Dashboard', '/dashboard', '▦'], ['Patients', '/patients', '♙'], ['Doctors', '/doctors', '⚕'], ['Appointments', '/appointments', '◷'], ['Bed Management', '/beds', '▣'], ['Billing', '/billing', '◇']]
 
 function Sidebar() {
   const [moreOpen, setMoreOpen] = useState(false)
   const { pathname } = useLocation()
+  const { settings } = useAppSettings()
   const moreActive = ['/beds', '/billing', '/settings'].includes(pathname)
   const closeMore = () => setMoreOpen(false)
 
   return (
     <aside className="sidebar">
       <NavLink to="/dashboard" className="brand" onClick={closeMore}>
-        <span className="brand-mark">+</span>
-        <span><strong>Fixly</strong><small>HOSPITAL MANAGEMENT</small></span>
+        <span className="brand-mark">{settings.hospitalLogo ? <img src={settings.hospitalLogo} alt="" /> : '+'}</span>
+        <span><strong>{settings.hospitalName}</strong><small>HOSPITAL MANAGEMENT</small></span>
       </NavLink>
       <nav className="side-nav" aria-label="Main navigation">
         <p className="nav-label">WORKSPACE</p>

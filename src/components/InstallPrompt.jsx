@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useAppSettings } from '../context/useAppSettings.js'
 import '../styles/install-prompt.css'
 
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
 
 function InstallPrompt() {
+  const { settings } = useAppSettings()
   const [installed, setInstalled] = useState(isStandalone)
   const [open, setOpen] = useState(!isStandalone())
   const [installEvent, setInstallEvent] = useState(null)
@@ -51,10 +53,10 @@ function InstallPrompt() {
   }}>
     <section className="install-prompt" role="dialog" aria-modal="true" aria-labelledby="install-prompt-title">
       <button className="install-prompt-close" type="button" aria-label="Close install instructions" onClick={() => setOpen(false)}>×</button>
-      <div className="install-prompt-mark" aria-hidden="true">+</div>
-      <p className="install-prompt-eyebrow">USE FIXLY HMS LIKE AN APP</p>
-      <h2 id="install-prompt-title">Install Fixly HMS</h2>
-      <p className="install-prompt-copy">Add Fixly HMS to this device's home screen or desktop for an app-style window and quicker access.</p>
+      <div className="install-prompt-mark" aria-hidden="true">{settings.hospitalLogo ? <img src={settings.hospitalLogo} alt="" /> : '+'}</div>
+      <p className="install-prompt-eyebrow">YOUR HOSPITAL, ON THIS DEVICE</p>
+      <h2 id="install-prompt-title">Install {settings.hospitalName}</h2>
+      <p className="install-prompt-copy">Add {settings.hospitalName} to this device's home screen or desktop for an app-style window and quicker access.</p>
       {installEvent
         ? <p className="install-prompt-steps">Choose Install to open your browser's confirmation.</p>
         : <div className="install-prompt-steps">

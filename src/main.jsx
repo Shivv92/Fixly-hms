@@ -11,6 +11,16 @@ import './styles/theme.css'
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const registerServiceWorker = () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+      .then((registration) => {
+        const checkForUpdates = () => {
+          if (navigator.onLine) {
+            registration.update()
+              .catch((error) => console.error('Unable to check for Fixly HMS updates.', error))
+          }
+        }
+        window.addEventListener('focus', checkForUpdates)
+        window.addEventListener('online', checkForUpdates)
+      })
       .catch((error) => console.error('Unable to register the Fixly HMS service worker.', error))
   }
 

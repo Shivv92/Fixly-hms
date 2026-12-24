@@ -18,6 +18,10 @@ function TopNavigation() {
 
   return (
     <header className="top-navigation">
+      <Link to="/dashboard" className="mobile-brand" aria-label={`${settings.hospitalName} home`}>
+        <span className="mobile-brand-icon">{settings.hospitalLogo ? <img src={settings.hospitalLogo} alt="" /> : '+'}</span>
+        <strong>{settings.hospitalName}</strong>
+      </Link>
       <form className="top-search" role="search" onSubmit={submitSearch}>
         <span aria-hidden="true">⌕</span>
         <input aria-label="Search patients by name or ID" placeholder="Search patients..." value={search} onChange={(event) => setSearch(event.target.value)} />

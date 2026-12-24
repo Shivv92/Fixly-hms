@@ -1,8 +1,53 @@
-import { useState } from 'react'
-import { defaultSettings } from '../data/settings.js'
+import { useEffect, useState } from 'react'
+import { defaultSettings, isHospitalLogoValid, loadSettings, settingsStorageKey } from '../data/settings.js'
 import { useAppSettings } from '../context/useAppSettings.js'
 import { appDataResetKey } from '../data/recordStorage.js'
 import '../styles/settings.css'
+
+const maxLogoFileSize = 2 * 1024 * 1024
+const supportedLogoTypes = ['image/png', 'image/jpeg', 'image/webp']
+
+function convertLogoToPng(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(reader.error || new Error('The image file could not be read.'))
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error('The image file could not be read as a data URL.'))
+        return
+      }
+
+      const image = new Image()
+      image.onerror = () => reject(new Error('The selected file is not a valid image.'))
+      image.onload = () => {
+        if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 16_000_000) {
+          reject(new Error('Choose an image smaller than 16 megapixels.'))
+          return
+        }
+        const canvas = document.createElement('canvas')
+        canvas.width = 256
+        canvas.height = 256
+        const context = canvas.getContext('2d')
+        if (!context) {
+          reject(new Error('Image processing is unavailable in this browser.'))
+          return
+        }
+        const scale = Math.min(256 / image.naturalWidth, 256 / image.naturalHeight)
+        const width = image.naturalWidth * scale
+        const height = image.naturalHeight * scale
+        context.drawImage(image, (256 - width) / 2, (256 - height) / 2, width, height)
+        const logo = canvas.toDataURL('image/png')
+        if (!isHospitalLogoValid(logo)) {
+          reject(new Error('The optimized logo is too large to store in this browser.'))
+          return
+        }
+        resolve(logo)
+      }
+      image.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  })
+}
 
 const storageKeys = [
   'fixly-hms-patients',
@@ -20,6 +65,16 @@ function SettingsPage() {
   const [form, setForm] = useState(settings)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [logoProcessing, setLogoProcessing] = useState(false)
+
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key !== settingsStorageKey) return
+      setForm(loadSettings().settings)
+    }
+    window.addEventListener('storage', handleStorage)
+    return () => window.removeEventListener('storage', handleStorage)
+  }, [])
 
   const update = (event) => {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
@@ -27,8 +82,48 @@ function SettingsPage() {
     setError('')
   }
 
+  const uploadLogo = async (event) => {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    if (!supportedLogoTypes.includes(file.type)) {
+      setError('Choose a PNG, JPEG, or WebP logo image.')
+      setMessage('')
+      return
+    }
+    if (file.size > maxLogoFileSize) {
+      setError('The logo file must be 2 MB or smaller.')
+      setMessage('')
+      return
+    }
+
+    setLogoProcessing(true)
+    setError('')
+    setMessage('')
+    try {
+      const hospitalLogo = await convertLogoToPng(file)
+      setForm((current) => ({ ...current, hospitalLogo }))
+    } catch (logoError) {
+      console.error('Unable to prepare the hospital logo.', logoError)
+      setError(logoError.message || 'The selected logo could not be prepared.')
+    } finally {
+      setLogoProcessing(false)
+    }
+  }
+
+  const removeLogo = () => {
+    setForm((current) => ({ ...current, hospitalLogo: '' }))
+    setError('')
+    setMessage('')
+  }
+
   const save = (event) => {
     event.preventDefault()
+    if (logoProcessing) {
+      setError('Wait for the logo to finish processing before saving.')
+      return
+    }
     const taxRate = Number(form.defaultTaxRate)
     if (!form.hospitalName.trim() || !form.adminName.trim()) {
       setError('Enter both a hospital name and an administrator name.')
@@ -36,6 +131,10 @@ function SettingsPage() {
     }
     if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
       setError('Default tax rate must be between 0% and 100%.')
+      return
+    }
+    if (!isHospitalLogoValid(form.hospitalLogo)) {
+      setError('Upload a valid PNG, JPEG, or WebP hospital logo.')
       return
     }
     try {
@@ -147,10 +246,25 @@ function SettingsPage() {
       <article className="panel settings-card">
         <div className="settings-card-heading"><span className="settings-icon">⌂</span><div><h2>Hospital profile</h2><p>These details appear on invoices.</p></div></div>
         <div className="settings-fields">
-          <label>Hospital name<input name="hospitalName" value={form.hospitalName} onChange={update} maxLength="80" required /></label>
+          <label>Hospital / app name<input name="hospitalName" value={form.hospitalName} onChange={update} maxLength="80" required /></label>
           <label>Contact phone<input name="phone" type="tel" value={form.phone} onChange={update} maxLength="40" placeholder="Optional" /></label>
           <label>Email address<input name="email" type="email" value={form.email} onChange={update} maxLength="120" placeholder="Optional" /></label>
           <label className="settings-wide">Address<textarea name="address" value={form.address} onChange={update} rows="3" maxLength="240" placeholder="Optional hospital address" /></label>
+          <div className="settings-logo-field settings-wide">
+            <label htmlFor="hospital-logo">Hospital logo / app icon</label>
+            <div className="settings-logo-controls">
+              <div className="settings-logo-preview">
+                {form.hospitalLogo
+                  ? <img src={form.hospitalLogo} alt={`${form.hospitalName || 'Hospital'} app icon preview`} />
+                  : <span aria-hidden="true">+</span>}
+              </div>
+              <div className="settings-logo-actions">
+                <input id="hospital-logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadLogo} disabled={logoProcessing} />
+                {form.hospitalLogo && <button className="secondary-button" type="button" onClick={removeLogo}>Remove logo</button>}
+              </div>
+            </div>
+            <p className="settings-logo-note">The name and logo update the app, browser tab, and invoice PDFs on this device. The installed home-screen icon and label are controlled by the shared browser manifest and cannot be customized per device here. App updates are checked automatically; saved records remain on this device.</p>
+          </div>
         </div>
       </article>
       <article className="panel settings-card">
@@ -177,7 +291,7 @@ function SettingsPage() {
         <p className="settings-data-note">This permanently deletes patients, doctors, appointments, beds, invoices, and hospital settings from this browser on this device. It does not delete data on other devices or downloaded backups.</p>
         <button className="danger-button" type="button" onClick={clearAllData}>Clear all local data</button>
       </article>
-      <div className="settings-actions"><span>Changes are stored locally on this device.</span><button className="primary-button" type="submit">Save settings</button></div>
+      <div className="settings-actions"><span>Changes are stored locally on this device.</span><button className="primary-button" type="submit" disabled={logoProcessing}>Save settings</button></div>
     </form>
   </section>
 }
