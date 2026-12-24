@@ -43,7 +43,8 @@ function BedsPage() {
   const [error, setError] = useState(initialBedState.error || initialPatientState.error)
   const [feedback, setFeedback] = useState('')
   const summary = summarizeBeds(beds)
-  const occupiedPercent = summary.total ? Math.round(summary.occupied / summary.total * 100) : 0
+  const operationalCapacity = summary.total - summary.maintenance
+  const occupiedPercent = operationalCapacity ? Math.round(summary.occupied / operationalCapacity * 100) : 0
   const wards = [...new Set(beds.map((bed) => bed.ward).filter(Boolean))].sort((a, b) => a.localeCompare(b))
   const filteredBeds = useMemo(() => beds
     .filter((bed) => `${bed.bedId} ${bed.ward} ${bed.room} ${bed.type} ${bed.patientName || ''} ${bed.patientId || ''}`.toLowerCase().includes(query.toLowerCase()))
@@ -162,7 +163,7 @@ function BedsPage() {
       <article className="panel bed-summary-card maintenance"><span>Maintenance</span><strong>{summary.maintenance}</strong><small>Not available for use</small></article>
     </div>
     <article className="panel bed-capacity-panel">
-      <div className="bed-capacity-heading"><div><h2>Hospital occupancy</h2><p>{summary.occupied} of {summary.total} beds currently assigned</p></div><strong>{occupiedPercent}%</strong></div>
+      <div className="bed-capacity-heading"><div><h2>Hospital occupancy</h2><p>{summary.occupied} of {operationalCapacity} operational beds currently assigned</p></div><strong>{occupiedPercent}%</strong></div>
       <div className="bed-capacity-track" role="progressbar" aria-label="Bed occupancy" aria-valuenow={occupiedPercent} aria-valuemin="0" aria-valuemax="100"><span style={{ width: `${occupiedPercent}%` }} /></div>
       <div className="bed-capacity-legend"><span><i className="available-dot" />Available {summary.available}</span><span><i className="occupied-dot" />Occupied {summary.occupied}</span><span><i className="maintenance-dot" />Maintenance {summary.maintenance}</span></div>
     </article>
