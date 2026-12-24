@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom'
 import { useMemo, useState } from 'react'
 import '../styles/appointments.css'
 
@@ -10,19 +11,24 @@ const demo = [
   { id: 'APT-2043', patientId: 'FH-10980', patientName: 'Sophia Johnson', doctorId: 'DR-1003', doctorName: 'Dr. Emily Davis', department: 'Pediatrics', date: '2026-10-31', time: '11:15', status: 'Completed' },
   { id: 'APT-2044', patientId: 'FH-10979', patientName: 'Liam Anderson', doctorId: 'DR-1004', doctorName: 'Dr. Robert Allen', department: 'Neurology', date: '2026-10-30', time: '14:00', status: 'Cancelled' },
 ]
-const empty = { id: '', patientId: '', doctorId: '', date: '2026-11-01', time: '09:00', status: 'Scheduled' }
+const date = new Date()
+const localToday = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+const empty = { id: '', patientId: '', doctorId: '', date: localToday, time: '09:00', status: 'Scheduled' }
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback } catch { return fallback } }
 const formatDate = (date) => new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })
 
 function AppointmentsPage() {
+  const location = useLocation()
+  const patients = read('fixly-hms-patients', fallbackPatients)
+  const doctors = read('fixly-hms-doctors', fallbackDoctors)
   const [appointments, setAppointments] = useState(() => read(appointmentKey, demo))
   const [query, setQuery] = useState('')
   const [dateFilter, setDateFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
-  const [modal, setModal] = useState(null)
-  const [form, setForm] = useState(empty)
-  const patients = read('fixly-hms-patients', fallbackPatients)
-  const doctors = read('fixly-hms-doctors', fallbackDoctors)
+  const [modal, setModal] = useState(() => location.state?.openNewAppointment ? 'form' : null)
+  const [form, setForm] = useState(() => location.state?.openNewAppointment
+    ? { ...empty, id: `APT-${2041 + read(appointmentKey, demo).length}`, patientId: patients[0]?.id || '', doctorId: doctors[0]?.id || '' }
+    : empty)
   const filtered = useMemo(() => appointments.filter((item) => { const term = `${item.id} ${item.patientName} ${item.doctorName} ${item.department}`.toLowerCase().includes(query.toLowerCase()); return term && (!dateFilter || item.date === dateFilter) && (statusFilter === 'All' || item.status === statusFilter) }), [appointments, query, dateFilter, statusFilter])
   const persist = (next) => { setAppointments(next); localStorage.setItem(appointmentKey, JSON.stringify(next)) }
   const openAdd = () => { setForm({ ...empty, id: `APT-${2041 + appointments.length}`, patientId: patients[0]?.id || '', doctorId: doctors[0]?.id || '' }); setModal('form') }

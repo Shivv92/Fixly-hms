@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import '../styles/patients.css'
 
 const storageKey = 'fixly-hms-patients'
@@ -15,11 +16,18 @@ const initials = (name) => name.split(' ').map((word) => word[0]).slice(0, 2).jo
 const readableDate = (date) => new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' })
 
 function PatientsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const search = searchParams.get('search') || ''
   const [patients, setPatients] = useState(() => { try { return JSON.parse(localStorage.getItem(storageKey)) || demoPatients } catch { return demoPatients } })
-  const [search, setSearch] = useState('')
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState(blankPatient)
 
+  const setSearch = (value) => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (value) nextParams.set('search', value)
+    else nextParams.delete('search')
+    setSearchParams(nextParams, { replace: true })
+  }
   const filteredPatients = useMemo(() => patients.filter((patient) => `${patient.name} ${patient.id}`.toLowerCase().includes(search.toLowerCase())), [patients, search])
   const persist = (nextPatients) => { setPatients(nextPatients); localStorage.setItem(storageKey, JSON.stringify(nextPatients)) }
   const openAdd = () => { setForm({ ...blankPatient, id: `FH-${String(10983 + patients.length).padStart(5, '0')}` }); setModal('form') }

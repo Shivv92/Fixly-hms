@@ -47,7 +47,63 @@ body {
 }
 
 .top-search input {
+  flex: 1;
+  min-width: 0;
   background: transparent;
+}
+
+.search-submit {
+  padding: 2px 3px;
+  border: 0;
+  background: transparent;
+  color: #138c88;
+  font-size: 15px;
+}
+
+.search-submit:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.top-popover-anchor {
+  position: relative;
+}
+
+.top-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 16px);
+  right: 0;
+  width: min(270px, calc(100vw - 24px));
+  padding: 16px;
+  border: 1px solid #ffffffc7;
+  border-radius: 14px;
+  background: #f7fcfced;
+  box-shadow: 0 16px 40px #183e4c24;
+  color: #173c49;
+  backdrop-filter: blur(22px);
+}
+
+.top-popover strong {
+  font-size: 13px;
+}
+
+.top-popover p {
+  margin: 8px 0 12px;
+  color: #6d8490;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.top-popover a {
+  color: #078e89;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.profile-popover {
+  width: 190px;
 }
 
 .avatar {
@@ -76,10 +132,14 @@ body {
 }
 
 .primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid #ffffff59;
   background: linear-gradient(130deg, #59ddd0, #a2f4e3);
   color: #123942;
   box-shadow: 0 6px 20px #37bfb54a, inset 0 1px #ffffffa6;
+  text-decoration: none;
 }
 
 .primary-button:hover {
@@ -89,6 +149,17 @@ body {
 
 .eyebrow {
   color: #0c9d98;
+}
+
+.text-button,
+.more-button {
+  text-decoration: none;
+}
+
+.view-schedule {
+  display: block;
+  text-align: center;
+  text-decoration: none;
 }
 
 .metric-icon,
