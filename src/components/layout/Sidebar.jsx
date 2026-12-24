@@ -1,0 +1,4 @@
+import { NavLink } from 'react-router-dom'
+const navigation = [['Dashboard', '/dashboard', '▦'], ['Patients', '/patients', '♙'], ['Doctors', '/doctors', '⚕'], ['Appointments', '/appointments', '◷'], ['Bed Management', '/beds', '▣'], ['Billing', '/billing', '◇']]
+function Sidebar() { return <aside className="sidebar"><NavLink to="/dashboard" className="brand"><span className="brand-mark">+</span><span><strong>Fixly</strong><small>HOSPITAL MANAGEMENT</small></span></NavLink><nav className="side-nav" aria-label="Main navigation"><p className="nav-label">WORKSPACE</p>{navigation.map(([label, to, icon]) => <NavLink key={to} to={to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><span aria-hidden="true">{icon}</span>{label}</NavLink>)}</nav><NavLink to="/settings" className={({ isActive }) => `nav-link settings-link ${isActive ? 'active' : ''}`}><span aria-hidden="true">⚙</span>Settings</NavLink></aside> }
+export default Sidebar
