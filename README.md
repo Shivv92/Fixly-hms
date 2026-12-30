@@ -43,4 +43,4 @@ Patient, appointment, bed, invoice, and preference data are stored in Supabase a
 
 Use **Settings → Start a new HMS → Clear all hospital data** to remove records and preferences from the current hospital workspace after confirmation. This affects every device in that workspace and does not delete downloaded backups.
 
-The frontend applies a Content Security Policy and validates records before use. Hospital membership and data access are enforced by Supabase row-level security; browser-side validation is not a security boundary.
+The frontend applies a Content Security Policy and validates records before use. Its `connect-src` allows only this project's Supabase URL; update that host in `index.html` if you change Supabase projects. Hospital membership and data access are enforced by Supabase row-level security; browser-side validation is not a security boundary.
