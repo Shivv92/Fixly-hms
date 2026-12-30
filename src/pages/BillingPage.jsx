@@ -237,9 +237,9 @@ function BillingPage() {
   const [doctorCollection] = useState(() => readRecordArray(doctorStorageKey, [], isDoctorRecord))
   const [initialInvoices] = useState(() => readRecordArray(invoiceStorageKey, [], isInvoiceRecord))
   const [patients] = useState(patientCollection.records)
-  const doctors = doctorCollection.error
+  const doctors = useMemo(() => doctorCollection.error
     ? []
-    : doctorCollection.records.map((doctor) => ({ ...doctor, feeReviewRequired: doctorNeedsFeeReview(doctor) }))
+    : doctorCollection.records.map((doctor) => ({ ...doctor, feeReviewRequired: doctorNeedsFeeReview(doctor) })), [doctorCollection])
   const [invoices, setInvoices] = useState(() => initialInvoices.records.map((invoice) => {
     const previousCurrency = invoice.currency && invoice.currency !== 'INR' ? invoice.currency : invoice.previousCurrency
     return {
@@ -262,16 +262,29 @@ function BillingPage() {
     .filter((invoice) => `${invoice.id} ${invoice.patientName} ${invoice.patientId} ${invoice.doctorName || ''}`.toLowerCase().includes(query.toLowerCase()))
     .filter((invoice) => statusFilter === 'All' || invoice.status === statusFilter)
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), [invoices, query, statusFilter])
-  const paidInvoices = invoices.filter((invoice) => invoice.status === 'Paid' && !invoice.currencyReviewRequired)
-  const outstandingInvoices = invoices.filter((invoice) => invoice.status !== 'Paid' && !invoice.currencyReviewRequired)
-  const paidTotal = sumInvoiceTotals(paidInvoices)
-  const outstandingTotal = sumInvoiceTotals(outstandingInvoices)
-  const patientsWithSearchMatch = patients
+  const invoiceSummary = useMemo(() => {
+    const paidInvoices = []
+    const outstandingInvoices = []
+    const currencyReviewInvoices = []
+    for (const invoice of invoices) {
+      if (invoice.currencyReviewRequired) currencyReviewInvoices.push(invoice)
+      else if (invoice.status === 'Paid') paidInvoices.push(invoice)
+      else outstandingInvoices.push(invoice)
+    }
+    return {
+      paidInvoices,
+      outstandingInvoices,
+      currencyReviewInvoices,
+      paidTotal: sumInvoiceTotals(paidInvoices),
+      outstandingTotal: sumInvoiceTotals(outstandingInvoices),
+    }
+  }, [invoices])
+  const { paidInvoices, outstandingInvoices, currencyReviewInvoices, paidTotal, outstandingTotal } = invoiceSummary
+  const patientsWithSearchMatch = useMemo(() => patients
     .filter((patient) => `${patient.name} ${patient.id} ${patient.phone || ''}`.toLowerCase().includes(patientSearch.trim().toLowerCase()))
-    .slice(0, 8)
-  const selectedPatient = patients.find((patient) => patient.id === form.patientId)
-  const reviewableDoctors = doctors.filter((doctor) => doctor.feeReviewRequired)
-  const currencyReviewInvoices = invoices.filter((invoice) => invoice.currencyReviewRequired)
+    .slice(0, 8), [patients, patientSearch])
+  const selectedPatient = useMemo(() => patients.find((patient) => patient.id === form.patientId), [patients, form.patientId])
+  const reviewableDoctors = useMemo(() => doctors.filter((doctor) => doctor.feeReviewRequired), [doctors])
   const totals = calculateInvoiceTotals(form.items, form.discount, form.taxRate)
   const discountDisplay = totals.discount > 0 ? `−${formatRupees(totals.discount)}` : formatRupees(0)
 

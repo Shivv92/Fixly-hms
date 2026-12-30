@@ -28,7 +28,7 @@ function DoctorsPage() {
   const [form, setForm] = useState(empty)
   const [error, setError] = useState(initialState.error)
   const [feedback, setFeedback] = useState('')
-  const legacyFeeCount = doctors.filter((doctor) => doctor.feeReviewRequired).length
+  const legacyFeeCount = useMemo(() => doctors.filter((doctor) => doctor.feeReviewRequired).length, [doctors])
   const matches = useMemo(() => doctors.filter((doctor) => `${doctor.name} ${doctor.id} ${doctor.department} ${doctor.specialization}`.toLowerCase().includes(query.toLowerCase())), [doctors, query])
   const persist = async (next) => {
     if (initialState.error) { setError(initialState.error); return false }

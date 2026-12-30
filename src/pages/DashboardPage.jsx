@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../styles/dashboard.css'
 import { loadBeds, summarizeBeds } from '../data/bedStorage.js'
+import { buildRecentPatients } from '../data/dashboard.js'
 import { isAppointmentRecord, isDoctorRecord, isPatientRecord, readRecordArray } from '../data/recordStorage.js'
 import { useAppSettings } from '../context/useAppSettings.js'
 
@@ -38,26 +39,44 @@ function DashboardPage() {
   const doctors = doctorState.records
   const appointments = appointmentState.records
   const bedInventory = bedState.beds
-  const bedSummary = summarizeBeds(bedInventory)
+  const bedSummary = useMemo(() => summarizeBeds(bedInventory), [bedInventory])
   const [today] = useState(localDateKey)
   const [dashboardDate] = useState(() => new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date()))
   const [nowMinutes] = useState(() => {
     const now = new Date()
     return now.getHours() * 60 + now.getMinutes()
   })
-  const todayAppointments = appointments.filter((appointment) => appointment.date === today)
-  const availableDoctors = doctors.filter((doctor) => doctor.availability === 'Available').length
-  const consultingDoctors = doctors.filter((doctor) => doctor.availability === 'In consultation').length
-  const offDutyDoctors = doctors.filter((doctor) => doctor.availability === 'Off duty').length
+  const dashboardCounts = useMemo(() => {
+    let availableDoctors = 0
+    let consultingDoctors = 0
+    let offDutyDoctors = 0
+    let femalePatients = 0
+    let malePatients = 0
+    const todayAppointments = []
+    const appointmentCounts = { scheduled: 0, completed: 0, cancelled: 0 }
+
+    for (const doctor of doctors) {
+      if (doctor.availability === 'Available') availableDoctors += 1
+      else if (doctor.availability === 'In consultation') consultingDoctors += 1
+      else if (doctor.availability === 'Off duty') offDutyDoctors += 1
+    }
+    for (const patient of patients) {
+      if (patient.gender === 'Female') femalePatients += 1
+      else if (patient.gender === 'Male') malePatients += 1
+    }
+    for (const appointment of appointments) {
+      if (appointment.date !== today) continue
+      todayAppointments.push(appointment)
+      if (appointment.status === 'Scheduled') appointmentCounts.scheduled += 1
+      else if (appointment.status === 'Completed') appointmentCounts.completed += 1
+      else if (appointment.status === 'Cancelled') appointmentCounts.cancelled += 1
+    }
+
+    return { availableDoctors, consultingDoctors, offDutyDoctors, femalePatients, malePatients, todayAppointments, appointmentCounts }
+  }, [doctors, patients, appointments, today])
+  const { availableDoctors, consultingDoctors, offDutyDoctors, femalePatients, malePatients, todayAppointments, appointmentCounts } = dashboardCounts
   const otherDoctors = doctors.length - availableDoctors - consultingDoctors - offDutyDoctors
-  const femalePatients = patients.filter((patient) => patient.gender === 'Female').length
-  const malePatients = patients.filter((patient) => patient.gender === 'Male').length
   const otherPatients = patients.length - femalePatients - malePatients
-  const appointmentCounts = {
-    scheduled: todayAppointments.filter((item) => item.status === 'Scheduled').length,
-    completed: todayAppointments.filter((item) => item.status === 'Completed').length,
-    cancelled: todayAppointments.filter((item) => item.status === 'Cancelled').length,
-  }
   const otherAppointments = todayAppointments.length - appointmentCounts.scheduled - appointmentCounts.completed - appointmentCounts.cancelled
   const dashboardStats = [
     {
@@ -144,29 +163,15 @@ function DashboardPage() {
       ],
     },
   ]
-  const recentPatients = [...patients]
-    .sort((a, b) => String(b.registrationDate || '').localeCompare(String(a.registrationDate || '')))
-    .slice(0, 4)
-    .map((patient, index) => {
-      const recentAppointment = appointments
-        .filter((appointment) => appointment.patientId === patient.id)
-        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
-      return {
-        ...patient,
-        department: recentAppointment?.department || '—',
-        doctor: recentAppointment?.doctorName || '—',
-        color: ['coral', 'violet', 'amber', 'blue'][index % 4],
-        initials: String(patient.name || '?').split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase(),
-      }
-    })
-  const upcomingAppointments = todayAppointments
+  const recentPatients = useMemo(() => buildRecentPatients(patients, appointments), [patients, appointments])
+  const upcomingAppointments = useMemo(() => todayAppointments
     .filter((appointment) => {
       const minutes = appointmentMinutes(appointment.time)
       return appointment.status === 'Scheduled' && minutes !== null && minutes >= nowMinutes
     })
     .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
-    .slice(0, 3)
-  const activities = [
+    .slice(0, 3), [todayAppointments, nowMinutes])
+  const activities = useMemo(() => [
     ...patients.map((patient) => ({
       date: patient.registrationDate,
       title: 'Patient registered',
@@ -183,7 +188,7 @@ function DashboardPage() {
     })),
   ].filter((activity) => activity.date)
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-    .slice(0, 6)
+    .slice(0, 6), [patients, appointments])
   const operationalCapacity = bedSummary.total - bedSummary.maintenance
   const occupiedPercent = operationalCapacity ? Math.round(bedSummary.occupied / operationalCapacity * 100) : 0
   const storageErrors = [patientState.error, doctorState.error, appointmentState.error, bedState.error].filter(Boolean)

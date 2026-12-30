@@ -28,10 +28,10 @@ function BedsPage() {
   const [form, setForm] = useState(blankBed())
   const [error, setError] = useState(initialBedState.error || initialPatientState.error)
   const [feedback, setFeedback] = useState('')
-  const summary = summarizeBeds(beds)
+  const summary = useMemo(() => summarizeBeds(beds), [beds])
   const operationalCapacity = summary.total - summary.maintenance
   const occupiedPercent = operationalCapacity ? Math.round(summary.occupied / operationalCapacity * 100) : 0
-  const wards = [...new Set(beds.map((bed) => bed.ward).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+  const wards = useMemo(() => [...new Set(beds.map((bed) => bed.ward).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [beds])
   const filteredBeds = useMemo(() => beds
     .filter((bed) => `${bed.bedId} ${bed.ward} ${bed.room} ${bed.type} ${bed.patientName || ''} ${bed.patientId || ''}`.toLowerCase().includes(query.toLowerCase()))
     .filter((bed) => statusFilter === 'All' || bed.status === statusFilter)
