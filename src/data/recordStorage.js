@@ -3,6 +3,7 @@ import { defaultSettings } from './settings.js'
 
 export const appDataResetKey = 'fixly-hms-data-reset'
 export const settingsStorageKey = 'fixly-hms-settings'
+export const workspaceCacheStorageKey = 'fixly-hms-workspace-id'
 
 const collectionStorageKeys = {
   patients: 'fixly-hms-patients',
@@ -56,14 +57,20 @@ export async function clearHospitalDocuments() {
 
 export function clearWorkspaceCache() {
   Object.values(collectionStorageKeys).concat(settingsStorageKey).forEach((key) => window.localStorage.removeItem(key))
+  window.localStorage.removeItem(workspaceCacheStorageKey)
 }
 
-export function hydrateWorkspaceCache(documents, initialSettings = defaultSettings) {
+export function isWorkspaceCacheFor(hospitalId) {
+  return window.localStorage.getItem(workspaceCacheStorageKey) === hospitalId
+}
+
+export function hydrateWorkspaceCache(documents, initialSettings = defaultSettings, hospitalId) {
   const byCollection = new Map(documents.map((document) => [document.collection, document.payload]))
   Object.entries(collectionStorageKeys).forEach(([collection, key]) => {
     window.localStorage.setItem(key, JSON.stringify(byCollection.get(collection) ?? []))
   })
   window.localStorage.setItem(settingsStorageKey, JSON.stringify(byCollection.get('settings') ?? initialSettings))
+  if (hospitalId) window.localStorage.setItem(workspaceCacheStorageKey, hospitalId)
 }
 
 export function readLegacyWorkspaceSnapshot() {
@@ -102,6 +109,33 @@ export function readLegacyWorkspaceData() {
   documents.settings = settings
   hasData ||= JSON.stringify(settings) !== JSON.stringify(defaultSettings)
   return { documents, hasData, rawStorage }
+}
+
+function areJsonValuesEqual(left, right) {
+  if (Object.is(left, right)) return true
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right)
+      && left.length === right.length
+      && left.every((value, index) => areJsonValuesEqual(value, right[index]))
+  }
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false
+  const leftKeys = Object.keys(left)
+  const rightKeys = Object.keys(right)
+  return leftKeys.length === rightKeys.length
+    && leftKeys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && areJsonValuesEqual(left[key], right[key]))
+}
+
+export function findLocalWorkspaceChanges(legacyData, savedDocuments) {
+  const savedByCollection = new Map(savedDocuments.map((document) => [document.collection, document.payload]))
+  return Object.entries(legacyData.documents)
+    .filter(([collection, payload]) => {
+      const hasLocalData = collection === 'settings'
+        ? Object.keys(defaultSettings).some((key) => !areJsonValuesEqual(payload[key], defaultSettings[key]))
+        : payload.length > 0
+      if (!hasLocalData) return false
+      return !savedByCollection.has(collection) || !areJsonValuesEqual(payload, savedByCollection.get(collection))
+    })
+    .map(([collection]) => collection)
 }
 
 export function readRecordArray(key, fallback, isValidRecord) {

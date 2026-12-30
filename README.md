@@ -18,7 +18,7 @@ Copy `.env.example` to `.env.local` and add the Supabase Project URL and publish
 3. In the GitHub repository, add Actions repository variables named `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The Pages workflow injects them at build time.
 4. Open the published app and create an owner account with an email, password, and hospital name. If email confirmation is enabled, confirm the address before signing in.
 
-Each signup creates a separate hospital workspace. The first sign-in on a browser with existing local records offers an explicit import or start-empty choice; nothing is uploaded without that choice. Staff invitations and role management are not included yet.
+Each signup creates a separate hospital workspace. When a browser cache is not yet associated with that workspace, the app checks it against the cloud data and asks before importing or replacing any differing collections. Existing cloud collections are preserved unless the user explicitly confirms an import. Staff invitations and role management are not included yet.
 
 ## Production build
 

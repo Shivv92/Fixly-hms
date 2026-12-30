@@ -4,7 +4,9 @@ import {
   clearWorkspaceCache,
   clearWorkspaceConfiguration,
   configureWorkspace,
+  findLocalWorkspaceChanges,
   hydrateWorkspaceCache,
+  isWorkspaceCacheFor,
   readLegacyWorkspaceData,
   readLegacyWorkspaceSnapshot,
   saveWorkspaceDocument,
@@ -23,7 +25,7 @@ const emptyCollections = {
 
 export function AuthProvider({ children }) {
   const [sessionState, setSessionState] = useState({ loading: isSupabaseConfigured, session: null, error: '' })
-  const [workspaceState, setWorkspaceState] = useState({ status: 'loading', userId: '', hospital: null, error: '', legacyData: null })
+  const [workspaceState, setWorkspaceState] = useState({ status: 'loading', userId: '', hospital: null, savedDocuments: [], collectionsToImport: [], error: '', legacyData: null })
   const currentUserId = sessionState.session?.user.id
   const previousUserId = useRef('')
 
@@ -85,7 +87,7 @@ export function AuthProvider({ children }) {
 
         const savedDocuments = documents || []
         configureWorkspace(hospital.id, savedDocuments)
-        if (savedDocuments.length === 0) {
+        if (!isWorkspaceCacheFor(hospital.id)) {
           let legacyData
           try {
             legacyData = readLegacyWorkspaceData()
@@ -97,14 +99,24 @@ export function AuthProvider({ children }) {
               rawStorage: readLegacyWorkspaceSnapshot(),
             }
           }
-          if (legacyData.hasData || legacyData.error) {
-            if (active) setWorkspaceState({ status: 'migration', userId, hospital, error: '', legacyData })
+          const collectionsToImport = legacyData.error ? [] : findLocalWorkspaceChanges(legacyData, savedDocuments)
+          if (legacyData.error || collectionsToImport.length > 0) {
+            if (active) setWorkspaceState({
+              status: 'migration',
+              userId,
+              hospital,
+              role: membership.role,
+              savedDocuments,
+              collectionsToImport,
+              error: '',
+              legacyData,
+            })
             return
           }
         }
 
-        hydrateWorkspaceCache(savedDocuments, { ...defaultSettings, hospitalName: hospital.name })
-        if (active) setWorkspaceState({ status: 'ready', userId, hospital, role: membership.role, error: '', legacyData: null })
+        hydrateWorkspaceCache(savedDocuments, { ...defaultSettings, hospitalName: hospital.name }, hospital.id)
+        if (active) setWorkspaceState({ status: 'ready', userId, hospital, role: membership.role, savedDocuments, collectionsToImport: [], error: '', legacyData: null })
       } catch (error) {
         if (active) setWorkspaceState({ status: 'error', userId, hospital: null, error: error.message || 'Unable to load the hospital workspace.', legacyData: null })
       }
@@ -123,16 +135,30 @@ export function AuthProvider({ children }) {
   }
 
   const importLegacyData = async () => {
-    const { legacyData, hospital, userId } = workspaceState
+    const { legacyData, hospital, userId, role, savedDocuments, collectionsToImport } = workspaceState
     if (!legacyData || !hospital || !userId) throw new Error('There is no browser data to import.')
 
     setWorkspaceState((current) => ({ ...current, importing: true, error: '' }))
     try {
-      for (const [collection, payload] of Object.entries(legacyData.documents)) {
-        await saveWorkspaceDocument(collection, payload)
-      }
       if (legacyData.error) throw new Error(`Saved browser data could not be imported: ${legacyData.error}`)
-      setWorkspaceState({ status: 'ready', userId, hospital, role: 'owner', error: '', legacyData: null })
+      const mergedDocuments = new Map(savedDocuments.map((document) => [document.collection, document]))
+      for (const collection of collectionsToImport) {
+        const payload = legacyData.documents[collection]
+        await saveWorkspaceDocument(collection, payload)
+        mergedDocuments.set(collection, { collection, payload })
+      }
+      const savedWorkspaceDocuments = [...mergedDocuments.values()]
+      hydrateWorkspaceCache(savedWorkspaceDocuments, { ...defaultSettings, hospitalName: hospital.name }, hospital.id)
+      setWorkspaceState({
+        status: 'ready',
+        userId,
+        hospital,
+        role,
+        savedDocuments: savedWorkspaceDocuments,
+        collectionsToImport: [],
+        error: '',
+        legacyData: null,
+      })
     } catch (error) {
       setWorkspaceState((current) => ({ ...current, importing: false, error: error.message || 'The browser data could not be imported.' }))
       throw error
@@ -140,10 +166,10 @@ export function AuthProvider({ children }) {
   }
 
   const startEmptyWorkspace = () => {
-    const { hospital, userId } = workspaceState
+    const { hospital, userId, role, savedDocuments } = workspaceState
     clearWorkspaceCache()
-    hydrateWorkspaceCache([], { ...defaultSettings, hospitalName: hospital?.name || defaultSettings.hospitalName })
-    setWorkspaceState({ status: 'ready', userId, hospital, role: 'owner', error: '', legacyData: null })
+    hydrateWorkspaceCache(savedDocuments, { ...defaultSettings, hospitalName: hospital?.name || defaultSettings.hospitalName }, hospital?.id)
+    setWorkspaceState({ status: 'ready', userId, hospital, role, savedDocuments, collectionsToImport: [], error: '', legacyData: null })
   }
 
   const value = {

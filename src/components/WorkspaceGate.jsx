@@ -31,8 +31,13 @@ function WorkspaceGate({ children }) {
 
   if (workspace.status === 'migration') {
     const data = workspace.legacyData
+    const savedDocuments = workspace.savedDocuments || []
+    const collectionsToImport = workspace.collectionsToImport || []
+    const cloudCollections = new Set(savedDocuments.map((document) => document.collection))
+    const cloudHasData = savedDocuments.length > 0
+    const importWillReplaceCloud = collectionsToImport.some((collection) => cloudCollections.has(collection))
     const counts = Object.entries(data.documents)
-      .filter(([collection]) => collection !== 'settings')
+      .filter(([collection]) => collection !== 'settings' && collectionsToImport.includes(collection))
       .map(([collection, records]) => `${records.length} ${collection}`)
       .join(' · ')
 
@@ -41,15 +46,23 @@ function WorkspaceGate({ children }) {
       <h1>{workspace.hospital.name}</h1>
       {data.error
         ? <div className="auth-message error" role="alert">Existing browser data could not be safely read for import: {data.error}</div>
-        : <><p className="auth-description">This browser already has locally saved data ({counts || 'hospital preferences'}). It has not been uploaded.</p><div className="auth-message" role="status">Choose whether to import it into this hospital account. Importing uploads the selected browser records to Supabase.</div></>}
+        : <><p className="auth-description">Some browser data is not synchronized with this hospital’s cloud workspace ({counts || 'hospital preferences'}).</p><div className="auth-message" role="status">Download a backup, import the browser data, or continue with the cloud data. Importing a collection that already exists in the cloud replaces that collection.</div></>}
       {workspace.error && <div className="auth-message error" role="alert">{workspace.error}</div>}
       {workspace.importing && <p className="auth-note" role="status">Importing records securely… Keep this page open.</p>}
       <div className="auth-migration-actions">
         <button className="secondary-button" type="button" disabled={workspace.importing} onClick={() => downloadLegacyBackup(data)}>Download browser backup</button>
-        {!data.error && <button className="primary-button" type="button" disabled={workspace.importing} onClick={() => importLegacyData().catch(() => {})}>Import into this hospital</button>}
+        {!data.error && collectionsToImport.length > 0 && <button className="primary-button" type="button" disabled={workspace.importing} onClick={() => {
+          const confirmation = importWillReplaceCloud
+            ? 'Import the selected browser data? This will replace existing cloud data in the selected collections. Download a backup first if you may need it.'
+            : 'Import the unsynchronized browser data into this hospital? Download a backup first if you may need it.'
+          if (window.confirm(confirmation)) importLegacyData().catch(() => {})
+        }}>Import into this hospital</button>}
         <button className="secondary-button" type="button" disabled={workspace.importing} onClick={() => {
-          if (window.confirm('Start this hospital with empty records? Existing data in this browser will be cleared. Download a backup first if you need it.')) startEmptyWorkspace()
-        }}>Start empty</button>
+          const confirmation = cloudHasData
+            ? 'Continue with the records already saved in this hospital’s cloud workspace? Unsynchronized browser data will be replaced. Download a backup first if you may need it.'
+            : 'Start this hospital with empty records? Existing data in this browser will be cleared. Download a backup first if you need it.'
+          if (window.confirm(confirmation)) startEmptyWorkspace()
+        }}>{cloudHasData ? 'Use cloud data' : 'Start empty'}</button>
       </div>
       <button className="auth-signout" type="button" disabled={workspace.importing} onClick={() => signOut().catch((error) => console.error('Unable to sign out.', error))}>Sign out</button>
     </section></main>
