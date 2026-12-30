@@ -30,10 +30,10 @@ function DoctorsPage() {
   const [feedback, setFeedback] = useState('')
   const legacyFeeCount = doctors.filter((doctor) => doctor.feeReviewRequired).length
   const matches = useMemo(() => doctors.filter((doctor) => `${doctor.name} ${doctor.id} ${doctor.department} ${doctor.specialization}`.toLowerCase().includes(query.toLowerCase())), [doctors, query])
-  const persist = (next) => {
+  const persist = async (next) => {
     if (initialState.error) { setError(initialState.error); return false }
     try {
-      writeRecordArray(key, next)
+      await writeRecordArray(key, next)
       setDoctors(next)
       setError('')
       setFeedback('Doctor profile saved.')
@@ -56,7 +56,7 @@ function DoctorsPage() {
     setForm({ ...doctor, fees: doctor.feeReviewRequired ? '' : doctor.fees })
     setModal('form')
   }
-  const save = (event) => {
+  const save = async (event) => {
     event.preventDefault()
     const record = { ...form, id: form.id.trim().toUpperCase(), name: form.name.trim(), fees: String(form.fees).trim(), feeCurrency: 'INR', feeReviewRequired: false }
     const fee = Number(record.fees)
@@ -72,11 +72,11 @@ function DoctorsPage() {
     const next = existing
       ? doctors.map((doctor) => doctor === existing ? record : doctor)
       : [record, ...doctors]
-    if (persist(next)) setModal(null)
+    if (await persist(next)) setModal(null)
   }
-  const remove = (doctor) => {
+  const remove = async (doctor) => {
     if (!window.confirm(`Delete ${doctor.name}'s profile?`)) return
-    persist(doctors.filter((item) => item.id !== doctor.id))
+    await persist(doctors.filter((item) => item.id !== doctor.id))
   }
   return <section className="doctors-page"><div className="page-heading"><div><p className="eyebrow">DOCTOR MANAGEMENT</p><h1>Doctors</h1><p>Manage staff profiles and consultation fees in rupees. Sample fees should be replaced with actual rates.</p></div><button className="primary-button" type="button" onClick={add}>+ Add new doctor</button></div>{error && <div className="doctor-fee-notice error" role="alert">{error}</div>}{feedback && !error && <div className="doctor-fee-notice" role="status">{feedback}</div>}{legacyFeeCount > 0 && <div className="doctor-fee-notice error" role="alert">{legacyFeeCount} saved consultation fee(s) need review. Their old values are not converted; edit each profile and enter the correct amount in rupees.</div>}<article className="panel doctor-directory"><div className="directory-toolbar"><div className="directory-count"><strong>All doctors</strong><span>{doctors.length} registered specialists</span></div><label className="directory-search"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, ID, or department..." /></label></div><div className="table-wrap"><table className="doctors-table"><thead><tr><th>Doctor</th><th>Specialization</th><th>Department</th><th>Availability</th><th>Consultation fee (₹)</th><th>Actions</th></tr></thead><tbody>{matches.map((doctor) => <tr key={doctor.id}><td><div className="patient-cell"><span className="doctor-initials">{initials(doctor.name)}</span><span><strong>{doctor.name}</strong><small>{doctor.id}</small></span></div></td><td>{doctor.specialization}</td><td><span className="department-pill">{doctor.department}</span></td><td><Status availability={doctor.availability} /></td><td><strong className="fee">{doctor.feeReviewRequired ? 'Review INR fee' : formatRupees(doctor.fees)}</strong></td><td><div className="row-actions"><button type="button" onClick={() => setModal({ type: 'view', doctor })}>View</button><button type="button" onClick={() => edit(doctor)}>Edit</button><button type="button" className="delete-action" onClick={() => remove(doctor)}>Delete</button></div></td></tr>)}</tbody></table></div>{matches.length === 0 && <div className="no-results">No doctors match “{query}”.</div>}</article>{modal === 'form' && <DoctorForm form={form} setForm={setForm} error={error} onClose={() => setModal(null)} onSave={save} editing={doctors.some((item) => item.id === form.id)} />}{modal?.type === 'view' && <DoctorDetails doctor={modal.doctor} onClose={() => setModal(null)} onEdit={() => edit(modal.doctor)} />}</section>
 }

@@ -1,4 +1,108 @@
+import { supabase } from '../lib/supabase.js'
+import { defaultSettings } from './settings.js'
+
 export const appDataResetKey = 'fixly-hms-data-reset'
+export const settingsStorageKey = 'fixly-hms-settings'
+
+const collectionStorageKeys = {
+  patients: 'fixly-hms-patients',
+  doctors: 'fixly-hms-doctors',
+  appointments: 'fixly-hms-appointments',
+  beds: 'fixly-hms-beds',
+  invoices: 'fixly-hms-invoices',
+}
+const workspaceCollections = [...Object.keys(collectionStorageKeys), 'settings']
+
+let activeHospitalId = ''
+let documentRevisions = Object.fromEntries(workspaceCollections.map((collection) => [collection, 0]))
+
+export function configureWorkspace(hospitalId, documents = []) {
+  activeHospitalId = hospitalId
+  documentRevisions = Object.fromEntries(workspaceCollections.map((collection) => {
+    const document = documents.find((item) => item.collection === collection)
+    return [collection, document?.revision || 0]
+  }))
+}
+
+export function clearWorkspaceConfiguration() {
+  activeHospitalId = ''
+  documentRevisions = Object.fromEntries(workspaceCollections.map((collection) => [collection, 0]))
+}
+
+export async function saveWorkspaceDocument(collection, payload) {
+  if (!supabase || !activeHospitalId) throw new Error('Sign in to a hospital workspace before saving data.')
+  if (!workspaceCollections.includes(collection)) throw new Error('Unknown hospital data collection.')
+
+  const { data: revision, error } = await supabase.rpc('save_hms_document', {
+    target_hospital_id: activeHospitalId,
+    target_collection: collection,
+    new_payload: payload,
+    expected_revision: documentRevisions[collection],
+  })
+  if (error) throw error
+  documentRevisions[collection] = revision
+
+  const storageKey = collectionStorageKeys[collection] || settingsStorageKey
+  window.localStorage.setItem(storageKey, JSON.stringify(payload))
+}
+
+export async function clearHospitalDocuments() {
+  if (!supabase || !activeHospitalId) throw new Error('Sign in to a hospital workspace before clearing data.')
+  const { error } = await supabase.rpc('clear_hms_documents', { target_hospital_id: activeHospitalId })
+  if (error) throw error
+
+  configureWorkspace(activeHospitalId)
+}
+
+export function clearWorkspaceCache() {
+  Object.values(collectionStorageKeys).concat(settingsStorageKey).forEach((key) => window.localStorage.removeItem(key))
+}
+
+export function hydrateWorkspaceCache(documents, initialSettings = defaultSettings) {
+  const byCollection = new Map(documents.map((document) => [document.collection, document.payload]))
+  Object.entries(collectionStorageKeys).forEach(([collection, key]) => {
+    window.localStorage.setItem(key, JSON.stringify(byCollection.get(collection) ?? []))
+  })
+  window.localStorage.setItem(settingsStorageKey, JSON.stringify(byCollection.get('settings') ?? initialSettings))
+}
+
+export function readLegacyWorkspaceSnapshot() {
+  return Object.fromEntries([...Object.values(collectionStorageKeys), settingsStorageKey].map((key) => [
+    key,
+    window.localStorage.getItem(key),
+  ]))
+}
+
+export function readLegacyWorkspaceData() {
+  const rawStorage = readLegacyWorkspaceSnapshot()
+  const documents = {}
+  let hasData = false
+  for (const [collection, key] of Object.entries(collectionStorageKeys)) {
+    const stored = window.localStorage.getItem(key)
+    const records = stored === null ? [] : JSON.parse(stored)
+    if (!Array.isArray(records)) throw new Error(`Saved ${collection} data is not a record list.`)
+    const validator = {
+      patients: isPatientRecord,
+      doctors: isDoctorRecord,
+      appointments: isAppointmentRecord,
+      beds: isBedRecord,
+      invoices: isInvoiceRecord,
+    }[collection]
+    if (records.some((record) => !record || typeof record !== 'object' || Array.isArray(record) || !validator(record))) {
+      throw new Error(`Some saved ${collection} records are not valid and cannot be imported safely.`)
+    }
+    documents[collection] = records
+    hasData ||= records.length > 0
+  }
+  const storedSettings = window.localStorage.getItem(settingsStorageKey)
+  const settings = storedSettings === null ? defaultSettings : JSON.parse(storedSettings)
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+    throw new Error('Saved hospital settings are not a valid settings object.')
+  }
+  documents.settings = settings
+  hasData ||= JSON.stringify(settings) !== JSON.stringify(defaultSettings)
+  return { documents, hasData, rawStorage }
+}
 
 export function readRecordArray(key, fallback, isValidRecord) {
   try {
@@ -15,8 +119,10 @@ export function readRecordArray(key, fallback, isValidRecord) {
   }
 }
 
-export function writeRecordArray(key, records) {
-  window.localStorage.setItem(key, JSON.stringify(records))
+export async function writeRecordArray(key, records) {
+  const collection = Object.keys(collectionStorageKeys).find((name) => collectionStorageKeys[name] === key)
+  if (!collection) throw new Error('Unknown hospital record list.')
+  await saveWorkspaceDocument(collection, records)
 }
 
 export function nextRecordId(records, field, prefix, fallbackStart, minimumDigits = 5) {

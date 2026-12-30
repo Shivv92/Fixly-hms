@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadSettings, settingsStorageKey } from '../data/settings.js'
+import { saveWorkspaceDocument } from '../data/recordStorage.js'
 import { AppSettingsContext } from './appSettings.js'
 
 export function AppSettingsProvider({ children }) {
@@ -27,8 +28,8 @@ export function AppSettingsProvider({ children }) {
     return () => window.removeEventListener('storage', handleStorage)
   }, [])
 
-  const saveSettings = (nextSettings) => {
-    window.localStorage.setItem(settingsStorageKey, JSON.stringify(nextSettings))
+  const saveSettings = async (nextSettings) => {
+    await saveWorkspaceDocument('settings', nextSettings)
     setSettings(nextSettings)
     setError('')
   }

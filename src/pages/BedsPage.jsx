@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { bedStorageKey, loadBeds, summarizeBeds } from '../data/bedStorage.js'
-import { isPatientRecord, readRecordArray } from '../data/recordStorage.js'
+import { isPatientRecord, readRecordArray, writeRecordArray } from '../data/recordStorage.js'
 import '../styles/beds.css'
 
 const patientStorageKey = 'fixly-hms-patients'
@@ -38,13 +38,13 @@ function BedsPage() {
     .filter((bed) => wardFilter === 'All wards' || bed.ward === wardFilter)
     .sort((a, b) => a.bedId.localeCompare(b.bedId, undefined, { numeric: true })), [beds, query, statusFilter, wardFilter])
 
-  const persistBeds = (nextBeds) => {
+  const persistBeds = async (nextBeds) => {
     if (initialBedState.error) {
       setError(initialBedState.error)
       return false
     }
     try {
-      window.localStorage.setItem(bedStorageKey, JSON.stringify(nextBeds))
+      await writeRecordArray(bedStorageKey, nextBeds)
       setBeds(nextBeds)
       setError('')
       return true
@@ -88,7 +88,7 @@ function BedsPage() {
     }))
   }
 
-  const saveBed = (event) => {
+  const saveBed = async (event) => {
     event.preventDefault()
     const bedId = form.bedId.trim().toUpperCase()
     if (!bedId || !form.ward.trim() || !form.room.trim()) {
@@ -126,20 +126,20 @@ function BedsPage() {
     const nextBeds = editingId
       ? beds.map((bed) => bed.bedId === editingId ? record : bed)
       : [record, ...beds]
-    if (persistBeds(nextBeds)) {
+    if (await persistBeds(nextBeds)) {
       setDialogOpen(false)
       setFeedback(`${record.bedId} ${editingId ? 'updated' : 'added'}.`)
     }
   }
 
-  const removeBed = (bed) => {
+  const removeBed = async (bed) => {
     if (bed.status === 'Occupied') {
       setError('Move or discharge the assigned patient before removing this bed.')
       return
     }
     if (!window.confirm(`Remove bed ${bed.bedId} from the inventory?`)) return
     const nextBeds = beds.filter((item) => item.bedId !== bed.bedId)
-    if (persistBeds(nextBeds)) setFeedback(`${bed.bedId} removed from the inventory.`)
+    if (await persistBeds(nextBeds)) setFeedback(`${bed.bedId} removed from the inventory.`)
   }
 
   return <section className="beds-page">

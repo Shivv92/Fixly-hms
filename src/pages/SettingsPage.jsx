@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { defaultSettings, isHospitalLogoValid, loadSettings, settingsStorageKey } from '../data/settings.js'
 import { useAppSettings } from '../context/useAppSettings.js'
-import { appDataResetKey } from '../data/recordStorage.js'
+import { appDataResetKey, clearHospitalDocuments } from '../data/recordStorage.js'
 import '../styles/settings.css'
 
 const maxLogoFileSize = 2 * 1024 * 1024
@@ -58,7 +58,7 @@ const storageKeys = [
   'fixly-hms-settings',
 ]
 
-const clearDataConfirmation = 'Permanently delete all Fixly HMS records and settings stored in this browser? This cannot be undone. Download a backup first if you need to keep anything. This only clears this browser on this device.'
+const clearDataConfirmation = 'Permanently delete all records and settings for this hospital from Supabase? This affects every signed-in device for this hospital and cannot be undone. Download a backup first.'
 
 function SettingsPage() {
   const { settings, saveSettings, error: settingsError } = useAppSettings()
@@ -119,7 +119,7 @@ function SettingsPage() {
   }
 
   const brandingChanged = form.hospitalName.trim() !== settings.hospitalName || form.hospitalLogo !== settings.hospitalLogo
-  const saveBranding = () => {
+  const saveBranding = async () => {
     if (logoProcessing) {
       setError('Wait for the logo to finish processing before saving.')
       return
@@ -133,7 +133,7 @@ function SettingsPage() {
       return
     }
     try {
-      saveSettings({
+      await saveSettings({
         ...settings,
         hospitalName: form.hospitalName.trim(),
         hospitalLogo: form.hospitalLogo,
@@ -142,11 +142,11 @@ function SettingsPage() {
       setError('')
     } catch (saveError) {
       console.error('Unable to save hospital branding.', saveError)
-      setError('Branding could not be saved in this browser. Check available storage and try again.')
+      setError('Branding could not be saved to Supabase. Check your connection and try again.')
     }
   }
 
-  const save = (event) => {
+  const save = async (event) => {
     event.preventDefault()
     if (logoProcessing) {
       setError('Wait for the logo to finish processing before saving.')
@@ -166,7 +166,7 @@ function SettingsPage() {
       return
     }
     try {
-      saveSettings({
+      await saveSettings({
         ...form,
         hospitalName: form.hospitalName.trim(),
         adminName: form.adminName.trim(),
@@ -176,65 +176,38 @@ function SettingsPage() {
         defaultTaxRate: String(taxRate),
         invoiceFooter: form.invoiceFooter.trim(),
       })
-      setMessage('Settings saved on this device.')
+      setMessage('Settings saved to this hospital workspace.')
       setError('')
     } catch (saveError) {
       console.error('Unable to save application settings.', saveError)
-      setError('Settings could not be saved in this browser. Check available storage and try again.')
+      setError('Settings could not be saved to Supabase. Check your connection and try again.')
     }
   }
 
-  const reset = () => {
+  const reset = async () => {
     try {
-      saveSettings(defaultSettings)
+      await saveSettings(defaultSettings)
       setForm(defaultSettings)
       setMessage('Settings restored to their defaults.')
       setError('')
     } catch (saveError) {
       console.error('Unable to reset application settings.', saveError)
-      setError('Settings could not be reset in this browser. Check available storage and try again.')
+      setError('Settings could not be reset in Supabase. Check your connection and try again.')
     }
   }
 
-  const clearAllData = () => {
+  const clearAllData = async () => {
     if (!window.confirm(clearDataConfirmation)) return
 
-    let snapshot
     try {
-      snapshot = storageKeys.map((key) => [key, window.localStorage.getItem(key)])
-    } catch (storageError) {
-      console.error('Unable to inspect application data before clearing it.', storageError)
-      setError('Browser storage could not be read, so no data was cleared.')
-      setMessage('')
-      return
-    }
-
-    try {
+      await clearHospitalDocuments()
       window.localStorage.setItem(appDataResetKey, String(Date.now()))
       storageKeys.forEach((key) => window.localStorage.removeItem(key))
       window.localStorage.removeItem(appDataResetKey)
       window.location.reload()
     } catch (clearError) {
       console.error('Unable to clear all application data.', clearError)
-      let restoreFailed = false
-      snapshot.forEach(([key, value]) => {
-        try {
-          if (value === null) window.localStorage.removeItem(key)
-          else window.localStorage.setItem(key, value)
-        } catch (restoreError) {
-          restoreFailed = true
-          console.error(`Unable to restore ${key} after a failed data clear.`, restoreError)
-        }
-      })
-      try {
-        window.localStorage.removeItem(appDataResetKey)
-      } catch (markerError) {
-        restoreFailed = true
-        console.error('Unable to remove the data-clear signal after a failed reset.', markerError)
-      }
-      setError(restoreFailed
-        ? 'Data clearing was incomplete and the browser could not restore all records. Check or restore your downloaded backup.'
-        : 'Data could not be cleared. Existing records were restored where possible.')
+      setError('Hospital data could not be cleared from Supabase. Existing records were not intentionally changed.')
       setMessage('')
     }
   }
@@ -264,7 +237,7 @@ function SettingsPage() {
 
   return <section className="settings-page">
     <div className="page-heading">
-      <div><p className="eyebrow">APPLICATION PREFERENCES</p><h1>Settings</h1><p>Set your hospital details and invoice defaults for this device.</p></div>
+      <div><p className="eyebrow">APPLICATION PREFERENCES</p><h1>Settings</h1><p>Manage hospital details and invoice defaults for this workspace.</p></div>
       <button className="secondary-button settings-reset" type="button" onClick={reset}>Restore defaults</button>
     </div>
     {settingsError && <div className="settings-message error" role="alert">{settingsError}</div>}
@@ -292,7 +265,7 @@ function SettingsPage() {
                 <button className="secondary-button" type="button" onClick={saveBranding} disabled={!brandingChanged || logoProcessing}>Save branding</button>
               </div>
             </div>
-            <p className="settings-logo-note">Choose Save branding to apply the name and logo to the app, browser tab, and new invoice PDFs on this device. The installed home-screen icon and label are controlled by the shared browser manifest and cannot be customized per device here. App updates are checked automatically; saved records remain on this device.</p>
+            <p className="settings-logo-note">Choose Save branding to apply the name and logo in this workspace, browser tabs, and new invoice PDFs. The installed home-screen icon and label are controlled by the shared browser manifest and cannot be customized per hospital here.</p>
           </div>
         </div>
       </article>
@@ -311,16 +284,16 @@ function SettingsPage() {
         </div>
       </article>
       <article className="panel settings-card settings-data-card">
-        <div className="settings-card-heading"><span className="settings-icon">⇩</span><div><h2>Your data</h2><p>Records stay in this browser and are not sent to a server.</p></div></div>
+        <div className="settings-card-heading"><span className="settings-icon">⇩</span><div><h2>Your data</h2><p>Records sync to this hospital’s private Supabase workspace.</p></div></div>
         <p className="settings-data-note">The backup includes saved patient and billing information. Keep the downloaded file private.</p>
         <button className="secondary-button" type="button" onClick={exportData}>Download data backup</button>
       </article>
       <article className="panel settings-card settings-clear-card">
-        <div className="settings-card-heading"><span className="settings-icon settings-danger-icon">!</span><div><h2>Start a new HMS</h2><p>Remove the records and preferences saved by Fixly HMS in this browser.</p></div></div>
-        <p className="settings-data-note">This permanently deletes patients, doctors, appointments, beds, invoices, and hospital settings from this browser on this device. It does not delete data on other devices or downloaded backups.</p>
-        <button className="danger-button" type="button" onClick={clearAllData}>Clear all local data</button>
+        <div className="settings-card-heading"><span className="settings-icon settings-danger-icon">!</span><div><h2>Start a new HMS</h2><p>Remove this hospital’s saved records from the cloud.</p></div></div>
+        <p className="settings-data-note">This permanently deletes patients, doctors, appointments, beds, invoices, and hospital settings for every device signed into this hospital. It does not delete downloaded backups.</p>
+        <button className="danger-button" type="button" onClick={clearAllData}>Clear all hospital data</button>
       </article>
-      <div className="settings-actions"><span>Changes are stored locally on this device.</span><button className="primary-button" type="submit" disabled={logoProcessing}>Save settings</button></div>
+      <div className="settings-actions"><span>Changes are synced to this hospital workspace.</span><button className="primary-button" type="submit" disabled={logoProcessing}>Save settings</button></div>
     </form>
   </section>
 }

@@ -1,19 +1,31 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/useAuth.js'
 import { useAppSettings } from '../../context/useAppSettings.js'
 
 function TopNavigation() {
   const [search, setSearch] = useState('')
   const [openPanel, setOpenPanel] = useState(null)
   const navigate = useNavigate()
+  const { user, signOut } = useAuth()
   const { settings } = useAppSettings()
   const adminInitial = settings.adminName.trim().charAt(0).toUpperCase() || 'A'
+  const [profileError, setProfileError] = useState('')
 
   const togglePanel = (panel) => setOpenPanel((current) => current === panel ? null : panel)
   const submitSearch = (event) => {
     event.preventDefault()
     const term = search.trim()
     if (term) navigate(`/patients?search=${encodeURIComponent(term)}`)
+  }
+  const handleSignOut = async () => {
+    try {
+      await signOut()
+      setOpenPanel(null)
+    } catch (signOutError) {
+      console.error('Unable to sign out of the hospital workspace.', signOutError)
+      setProfileError('Sign out failed. Please try again.')
+    }
   }
 
   return (
@@ -38,7 +50,7 @@ function TopNavigation() {
         </div>
         <div className="top-popover-anchor">
           <button className="profile-button" type="button" aria-label={`${settings.adminName} profile`} aria-expanded={openPanel === 'profile'} onClick={() => togglePanel('profile')}><span className="avatar">{adminInitial}</span><span className="profile-copy"><strong>{settings.adminName}</strong><small>Administrator</small></span><span className="chevron">⌄</span></button>
-          {openPanel === 'profile' && <div className="top-popover profile-popover"><strong>{settings.adminName}</strong><p>Administrator</p><Link to="/settings" onClick={() => setOpenPanel(null)}>Settings →</Link></div>}
+          {openPanel === 'profile' && <div className="top-popover profile-popover"><strong>{settings.adminName}</strong><p>{user?.email}</p><Link to="/settings" onClick={() => setOpenPanel(null)}>Settings →</Link>{profileError && <p className="settings-message error" role="alert">{profileError}</p>}<button type="button" className="profile-sign-out" onClick={handleSignOut}>Sign out</button></div>}
         </div>
       </div>
     </header>

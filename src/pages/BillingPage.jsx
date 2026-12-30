@@ -275,13 +275,13 @@ function BillingPage() {
   const totals = calculateInvoiceTotals(form.items, form.discount, form.taxRate)
   const discountDisplay = totals.discount > 0 ? `−${formatRupees(totals.discount)}` : formatRupees(0)
 
-  const persistInvoices = (nextInvoices) => {
+  const persistInvoices = async (nextInvoices) => {
     if (patientCollection.error || initialInvoices.error) {
       setError([patientCollection.error, initialInvoices.error].filter(Boolean).join(' '))
       return false
     }
     try {
-      writeRecordArray(invoiceStorageKey, nextInvoices)
+      await writeRecordArray(invoiceStorageKey, nextInvoices)
       setInvoices(nextInvoices)
       setError('')
       return true
@@ -375,7 +375,7 @@ function BillingPage() {
       : current.items.filter((_, itemIndex) => itemIndex !== index),
   }))
 
-  const saveInvoice = (event) => {
+  const saveInvoice = async (event) => {
     event.preventDefault()
     const patient = patients.find((item) => item.id === form.patientId)
     if (!patient) {
@@ -442,15 +442,15 @@ function BillingPage() {
     const nextInvoices = editingId
       ? invoices.map((item) => item.id === editingId ? invoice : item)
       : [invoice, ...invoices]
-    if (persistInvoices(nextInvoices)) {
+    if (await persistInvoices(nextInvoices)) {
       setDialogOpen(false)
       setFeedback(`${editingId ? 'Invoice updated' : 'Invoice created'}: ${invoice.id}`)
     }
   }
 
-  const setPaid = (invoice) => {
+  const setPaid = async (invoice) => {
     const nextInvoices = invoices.map((item) => item.id === invoice.id ? { ...item, status: 'Paid', paidAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : item)
-    if (persistInvoices(nextInvoices)) setFeedback(`${invoice.id} marked as paid.`)
+    if (await persistInvoices(nextInvoices)) setFeedback(`${invoice.id} marked as paid.`)
   }
 
   const downloadInvoice = async (invoice) => {

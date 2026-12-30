@@ -38,13 +38,13 @@ function AppointmentsPage() {
     .filter((item) => !dateFilter || item.date === dateFilter)
     .filter((item) => statusFilter === 'All' || item.status === statusFilter), [appointments, query, dateFilter, statusFilter])
 
-  const persist = (nextAppointments) => {
+  const persist = async (nextAppointments) => {
     if (patientState.error || doctorState.error || initialAppointments.error) {
       setError([patientState.error, doctorState.error, initialAppointments.error].filter(Boolean).join(' '))
       return false
     }
     try {
-      writeRecordArray(appointmentKey, nextAppointments)
+      await writeRecordArray(appointmentKey, nextAppointments)
       setAppointments(nextAppointments)
       setError('')
       setFeedback('Appointment changes saved.')
@@ -70,7 +70,7 @@ function AppointmentsPage() {
     setModal('form')
   }
 
-  const save = (event) => {
+  const save = async (event) => {
     event.preventDefault()
     const patient = patients.find((item) => item.id === form.patientId)
     const doctor = doctors.find((item) => item.id === form.doctorId)
@@ -107,12 +107,12 @@ function AppointmentsPage() {
     const nextAppointments = existing
       ? appointments.map((item) => item === existing ? record : item)
       : [record, ...appointments]
-    if (persist(nextAppointments)) setModal(null)
+    if (await persist(nextAppointments)) setModal(null)
   }
 
-  const cancel = (appointment) => {
+  const cancel = async (appointment) => {
     if (!window.confirm(`Cancel appointment ${appointment.id}?`)) return
-    persist(appointments.map((item) => item.id === appointment.id ? { ...item, status: 'Cancelled' } : item))
+    await persist(appointments.map((item) => item.id === appointment.id ? { ...item, status: 'Cancelled' } : item))
   }
 
   return <section className="appointments-page">

@@ -27,13 +27,13 @@ function PatientsPage() {
     setSearchParams(nextParams, { replace: true })
   }
   const filteredPatients = useMemo(() => patients.filter((patient) => `${patient.name} ${patient.id}`.toLowerCase().includes(search.toLowerCase())), [patients, search])
-  const persist = (nextPatients) => {
+  const persist = async (nextPatients) => {
     if (initialState.error) {
       setError(initialState.error)
       return false
     }
     try {
-      writeRecordArray(storageKey, nextPatients)
+      await writeRecordArray(storageKey, nextPatients)
       setPatients(nextPatients)
       setError('')
       setFeedback('Patient record saved.')
@@ -51,7 +51,7 @@ function PatientsPage() {
     setModal('form')
   }
   const openEdit = (patient) => { setError(''); setFeedback(''); setForm(patient); setModal('form') }
-  const savePatient = (event) => {
+  const savePatient = async (event) => {
     event.preventDefault()
     const record = { ...form, id: form.id.trim().toUpperCase(), name: form.name.trim(), age: String(form.age).trim() }
     const age = Number(record.age)
@@ -67,9 +67,9 @@ function PatientsPage() {
     const nextPatients = exists
       ? patients.map((patient) => patient.id === form.id ? record : patient)
       : [record, ...patients]
-    if (persist(nextPatients)) setModal(null)
+    if (await persist(nextPatients)) setModal(null)
   }
-  const removePatient = (patient) => {
+  const removePatient = async (patient) => {
     const beds = readRecordArray(bedStorageKey, [], isBedRecord)
     if (beds.error) {
       setError('Could not verify bed assignments, so this patient was not deleted.')
@@ -79,7 +79,7 @@ function PatientsPage() {
       setError('Discharge or reassign this patient’s occupied bed before deleting the patient record.')
       return
     }
-    if (window.confirm(`Delete ${patient.name}'s patient record?`)) persist(patients.filter((item) => item.id !== patient.id))
+    if (window.confirm(`Delete ${patient.name}'s patient record?`)) await persist(patients.filter((item) => item.id !== patient.id))
   }
 
   return <section className="patients-page"><div className="page-heading"><div><p className="eyebrow">PATIENT MANAGEMENT</p><h1>Patients</h1><p>Manage patient records, registrations, and contact information.</p></div><button className="primary-button" onClick={openAdd}>+ Add new patient</button></div>
